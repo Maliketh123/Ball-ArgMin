@@ -63,4 +63,9 @@ independently, and is responsible for the content, including any remaining error
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+The programs in `deterministic/` and `noisy/` are MIT licensed; see
+[LICENSE](LICENSE).
+
+The manuscript in `paper/` is **not** covered by that licence. It is
+&copy; 2026 Nikhil Acharya, all rights reserved. The copy here is the version
+submitted for publication, provided for reading and review only.
