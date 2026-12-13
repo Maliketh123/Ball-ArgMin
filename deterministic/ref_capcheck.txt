@@ -1,0 +1,62 @@
+MAXIMUM WIDTH ACTUALLY EVALUATED, and the effect of enforcing the cap.
+w_max = 32 as declared.  mode 0 = as published (cap tested AFTER the
+neighbourhood is evaluated); mode 1 = refuse to evaluate above the cap;
+mode 2 = clamp the width to the cap and evaluate there.
+
+instance             geom   sched  maxR_0   over? |  calls_0  calls_1  calls_2
+trap chain k=8       ball   cont        6      no |       94       94       94
+trap chain k=8       ball   int         5      no |      195      195      195
+trap chain k=8       shell  cont        8      no |       36       36       36
+trap chain k=8       shell  int         4      no |      191      191      191
+trap chain k=32      ball   cont        6      no |      384      384      384
+trap chain k=32      ball   int         5      no |      731      731      731
+trap chain k=32      shell  cont        9      no |      123      123      123
+trap chain k=32      shell  int         4      no |      719      719      719
+trap chain k=128     ball   cont        6      no |     1535     1535     1535
+trap chain k=128     ball   int         5      no |     2875     2875     2875
+trap chain k=128     shell  cont       39     YES |     FAIL     FAIL     FAIL
+trap chain k=128     shell  int         4      no |     2831     2831     2831
+trap chain k=256     ball   cont        6      no |     3062     3062     3062
+trap chain k=256     ball   int         5      no |     5737     5737     5737
+trap chain k=256     shell  cont       37     YES |     FAIL     FAIL     FAIL
+trap chain k=256     shell  int         4      no |     5647     5647     5647
+chorded N=400        ball   cont        9      no |       82       82       82
+chorded N=400        ball   int         1      no |      151      151      151
+chorded N=400        shell  cont        5      no |       53       53       53
+chorded N=400        shell  int         1      no |      151      151      151
+chorded N=1600       ball   cont        9      no |      291      291      291
+chorded N=1600       ball   int         1      no |      511      511      511
+chorded N=1600       shell  cont        5      no |      233      233      233
+chorded N=1600       shell  int         1      no |      511      511      511
+barrier h=5 w=1      ball   cont       10      no |       98       98       98
+barrier h=5 w=1      ball   int         5      no |      195      195      195
+barrier h=5 w=1      shell  cont        6      no |       78       78       78
+barrier h=5 w=1      shell  int         2      no |      229      229      229
+barrier h=20 w=2     ball   cont       10      no |       98       98       98
+barrier h=20 w=2     ball   int         5      no |      207      207      207
+barrier h=20 w=2     shell  cont        6      no |       78       78       78
+barrier h=20 w=2     shell  int         3      no |      229      229      229
+barrier h=1000 w=4   ball   cont       10      no |       98       98       98
+barrier h=1000 w=4   ball   int         7      no |      205      205      205
+barrier h=1000 w=4   shell  cont       10      no |       60       60       60
+barrier h=1000 w=4   shell  int         5      no |      229      229      229
+lattice d=2 L=20     ball   cont       34     YES |     FAIL     FAIL     FAIL
+lattice d=2 L=20     ball   int        32      no |     FAIL     FAIL     FAIL
+lattice d=2 L=20     shell  cont       34     YES |     FAIL     FAIL     FAIL
+lattice d=2 L=20     shell  int        32      no |     FAIL     FAIL     FAIL
+lattice d=3 L=8      ball   cont       19      no |     1307     1307     1307
+lattice d=3 L=8      ball   int        19      no |     5593     5593     5593
+lattice d=3 L=8      shell  cont       34     YES |     FAIL     FAIL     FAIL
+lattice d=3 L=8      shell  int        19      no |      621      621      621
+lattice d=3 L=12     ball   cont       34     YES |     5830     FAIL     5830   <-- CHANGES
+lattice d=3 L=12     ball   int        31      no |    29525    29525    29525
+lattice d=3 L=12     shell  cont       34     YES |     FAIL     FAIL     FAIL
+lattice d=3 L=12     shell  int        31      no |     1909     1909     1909
+
+cells evaluating above the declared cap: 7 of 48
+cells whose reported cost changes under strict enforcement: 1 of 48
+
+--- randomised trap chains, k=32, medians ---
+  mode 0 (maxR=37): ball-cont 388 (20/20)  ball-int 748 (20/20)  shell-cont 170 (15/20)  shell-int 719 (20/20)
+  mode 1 (maxR=28): ball-cont 388 (20/20)  ball-int 748 (20/20)  shell-cont 170 (15/20)  shell-int 719 (20/20)
+  mode 2 (maxR=32): ball-cont 388 (20/20)  ball-int 748 (20/20)  shell-cont 170 (15/20)  shell-int 719 (20/20)

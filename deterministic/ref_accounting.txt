@@ -1,0 +1,22 @@
+WHERE THE CALLS GO.  theta=0.5, R_max=32.
+nbhd = reads on the neighbourhood (what Lemma 1 / Prop 1 model)
+loop = reads of the incumbent in the while-condition
+hop  = reads in the one-hop target test
+
+instance           geom   param   calls    nbhd    loop     hop    nbhd%
+trap chain k=32    ball   int       731     506      68     156      69%
+trap chain k=32    ball   cont      384     303      21      59      79%
+trap chain k=32    shell  int       719     326     100     292      45%
+trap chain k=32    shell  cont      123      70      14      38      57%
+trap chain k=128   ball   int      2875    2010     260     604      70%
+trap chain k=128   ball   cont     1535    1226      78     230      80%
+trap chain k=128   shell  int      2831    1286     388    1156      45%
+trap chain k=128   shell  cont     FAIL
+chorded N=400      ball   int       151      73      24      54      48%
+chorded N=400      ball   cont       82      68       5       8      83%
+chorded N=400      shell  int       151      73      24      54      48%
+chorded N=400      shell  cont       53      26       8      19      49%
+lattice d=3 L=8    ball   int      5593    5498      20      74      98%
+lattice d=3 L=8    ball   cont     1307    1286       5      15      98%
+lattice d=3 L=8    shell  int       621     526      20      74      85%
+lattice d=3 L=8    shell  cont     FAIL

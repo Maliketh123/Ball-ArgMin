@@ -1,0 +1,9 @@
+tab:noisesens rebuild -- Ball-ArgMin, continuous schedule, trap chain k=32, 600 seeds
+
+Setting                        eta=0.5          eta=1.0          eta=2.0       
+                              rate   calls     rate   calls     rate   calls   
+Published, width 5, th=0.5    71.0%    421     69.0%    442     68.2%    482   
+Width 5,  th=0.05             71.2%    472     68.0%    555     73.8%    641   
+Width 8,  th=0.05             72.0%    426     69.2%    436     73.5%    488   
+Width 2,  th=0.05             72.7%    749     73.7%    685     73.2%    735   
+Width 24, th=0.5              48.0%    341     49.5%    346     51.8%    348   

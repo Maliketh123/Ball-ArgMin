@@ -1,0 +1,39 @@
+THRESHOLD ROBUSTNESS, regular trap chain k=32, 600 seeds per cell
+target f=0; nearest non-target value is 4.0; stopping at a non-target counts as failure
+
+epsilon = 0.001   (as published)
+Method                   eta=0.5           eta=1.0           eta=2.0        
+                         rate   calls      rate   calls      rate   calls   
+Ball-ArgMin              70.0%    421     69.3%    441     68.7%    482  
+Textbook shell VND       46.2%    406     49.5%    390     50.0%    381  
+Shell, continuous        16.7%    113      8.0%    128      7.7%    150  
+Ball, integer            83.8%    751     86.0%    816     82.0%    968  
+Shell, integer           44.2%    711     40.2%    675     34.8%    638  
+
+epsilon = 0.5
+Method                   eta=0.5           eta=1.0           eta=2.0        
+                         rate   calls      rate   calls      rate   calls   
+Ball-ArgMin             100.0%    390     95.3%    425     84.7%    475  
+Textbook shell VND       86.2%    406     68.2%    390     58.7%    382  
+Shell, continuous        37.2%    113     13.2%    129      9.5%    149  
+Ball, integer           100.0%    673    100.0%    741     95.2%    934  
+Shell, integer           85.8%    710     61.2%    674     43.0%    636  
+
+epsilon = 1
+Method                   eta=0.5           eta=1.0           eta=2.0        
+                         rate   calls      rate   calls      rate   calls   
+Ball-ArgMin             100.0%    382     99.7%    409     94.3%    465  
+Textbook shell VND       97.7%    406     85.0%    390     65.2%    382  
+Shell, continuous        44.7%    113     17.3%    128     11.3%    154  
+Ball, integer           100.0%    668    100.0%    723     95.0%    894  
+Shell, integer           97.0%    710     75.3%    671     51.5%    636  
+
+epsilon = 2
+Method                   eta=0.5           eta=1.0           eta=2.0        
+                         rate   calls      rate   calls      rate   calls   
+Ball-ArgMin             100.0%    382     99.7%    400     93.3%    450  
+Textbook shell VND      100.0%    406     94.5%    390     64.7%    382  
+Shell, continuous        45.5%    113     22.0%    126     13.3%    151  
+Ball, integer           100.0%    667     98.7%    718     88.2%    875  
+Shell, integer           97.7%    710     84.7%    671     53.0%    638  
+

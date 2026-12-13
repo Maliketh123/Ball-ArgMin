@@ -1,0 +1,53 @@
+CORRECTION-TERM ABLATION ACROSS ALL FOUR CELLS.  theta=0.5, R_max=32.
+full = alpha=1,mu=2;  no-leaf = mu=0;  no-rec = alpha=0;  neither = both 0
+
+instance             geom   sched     full  no-leaf   no-rec  neither
+trap chain k=8       ball   cont        94       94       94       94
+trap chain k=8       ball   int        195      195      195      195
+trap chain k=8       shell  cont        36       36       36       36
+trap chain k=8       shell  int        191      191      191      191
+   >> ball  schedule effect: full 2.074   no-leaf 2.074
+   >> shell schedule effect: full 5.306   no-leaf 5.306
+
+trap chain k=32      ball   cont       384      384      384      384
+trap chain k=32      ball   int        731      731      731      731
+trap chain k=32      shell  cont       123      123      123      123
+trap chain k=32      shell  int        719      719      719      719
+   >> ball  schedule effect: full 1.904   no-leaf 1.904
+   >> shell schedule effect: full 5.846   no-leaf 5.846
+
+chorded N=400        ball   cont        82       83       82       83
+chorded N=400        ball   int        151      151      151      151
+chorded N=400        shell  cont        53       53       53       53
+chorded N=400        shell  int        151      151      151      151
+   >> ball  schedule effect: full 1.841   no-leaf 1.819
+   >> shell schedule effect: full 2.849   no-leaf 2.849
+
+chorded N=1600       ball   cont       291      323      291      323
+chorded N=1600       ball   int        511      511      511      511
+chorded N=1600       shell  cont       233      233      233      233
+chorded N=1600       shell  int        511      511      511      511
+   >> ball  schedule effect: full 1.756   no-leaf 1.582
+   >> shell schedule effect: full 2.193   no-leaf 2.193
+
+barrier h=5 w=1      ball   cont        98      116       98      123
+barrier h=5 w=1      ball   int        195      195      211      211
+barrier h=5 w=1      shell  cont        78       78       78       78
+barrier h=5 w=1      shell  int        229      229      229      229
+   >> ball  schedule effect: full 1.990   no-leaf 1.681
+   >> shell schedule effect: full 2.936   no-leaf 2.936
+
+barrier h=20 w=2     ball   cont        98      109       98      109
+barrier h=20 w=2     ball   int        207      207      207      207
+barrier h=20 w=2     shell  cont        78       78       78       78
+barrier h=20 w=2     shell  int        229      229      229      229
+   >> ball  schedule effect: full 2.112   no-leaf 1.899
+   >> shell schedule effect: full 2.936   no-leaf 2.936
+
+barrier h=1000 w=4   ball   cont        98      109       98      109
+barrier h=1000 w=4   ball   int        205      205      229      229
+barrier h=1000 w=4   shell  cont        60       60       60       60
+barrier h=1000 w=4   shell  int        229      229      229      229
+   >> ball  schedule effect: full 2.092   no-leaf 1.881
+   >> shell schedule effect: full 3.817   no-leaf 3.817
+

@@ -1,0 +1,13 @@
+METHODS UNDER THE NOISY OBJECTIVE EVALUATOR
+regular trap chain k=32, 600 seeds per cell, ordered by cost at eta=0.5
+
+Method                            eta=0.5            eta=1.0
+                             rate   calls       rate   calls
+Shell, continuous       16.7+-1.5     114   8.0+-1.1     128
+Textbook shell VND      46.2+-2.0     406  49.5+-2.0     390
+Ball-ArgMin             70.0+-1.9     422  69.3+-1.9     442
+Shell, integer          44.2+-2.0     711  40.2+-2.0     675
+Ball, integer           83.8+-1.5     752  86.0+-1.4     816
+Tabu+freq, l=8          94.0+-1.0    1647  93.8+-1.0    1619
+Racing descent          98.7+-0.5    1764  99.2+-0.4    1930
+Confidence ranking      99.0+-0.4    3126  99.3+-0.3    3168

@@ -1,0 +1,10 @@
+*.bin
+*.buildlog
+err_*.txt
+out_*.txt
+a.out
+*.o
+*.aux
+*.log
+*.out
+*.toc

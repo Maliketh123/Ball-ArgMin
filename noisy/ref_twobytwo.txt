@@ -1,0 +1,20 @@
+2x2: GEOMETRY x HORIZON RULE under the noisy objective evaluator
+continuous schedule, published constants, 600 seeds per cell
+horizon off = theta 0 (the widen test never fires on the gap structure)
+
+eta = 0.5
+Instance         ball, horizon      ball, no horizon   shell, horizon     shell, no horizon 
+Trap k=8          69.3%    125     67.5%    146     37.0%     35     42.2%     59   
+Trap k=32         68.5%    422     72.7%    485     18.7%    114     39.8%    286   
+Trap k=128        66.8%   1548     71.3%   1805      3.0%    559     41.0%   1226   
+Spur k=32 L=2     66.3%    437     73.2%    441     19.2%    167     38.7%    440   
+Spur k=32 L=4     68.3%    475     73.5%    449     32.7%    174     38.8%    279   
+
+eta = 1.0
+Instance         ball, horizon      ball, no horizon   shell, horizon     shell, no horizon 
+Trap k=8          69.5%    129     69.3%    147     32.5%     36     41.7%     59   
+Trap k=32         68.7%    434     70.2%    595      9.8%    136     32.8%    308   
+Trap k=128        62.3%   1619     74.8%   2357      2.2%    544     34.0%   1357   
+Spur k=32 L=2     68.0%    448     74.7%    445      6.2%    151     38.3%    414   
+Spur k=32 L=4     68.8%    468     72.2%    474     16.2%    165     39.8%    287   
+

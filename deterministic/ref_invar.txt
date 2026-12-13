@@ -1,0 +1,25 @@
+INVARIANT CHECK: spur chain against the paper's four invariants
+(trap chain shown first as the reference it must match in kind)
+
+trap chain k=32 (reference)    n=  161  greedy_stalls=yes  unique_min=yes  reachable=yes  deg1_above_tol=0
+                                 greedy stalls at vertex 3 (f=128.000); nearest strictly lower vertex at distance r=4
+spur chain k=32 L=1            n=  161  greedy_stalls=yes  unique_min=yes  reachable=yes  deg1_above_tol=0
+                                 greedy stalls at vertex 3 (f=130.100); nearest strictly lower vertex at distance r=4
+spur chain k=32 L=2            n=  193  greedy_stalls=yes  unique_min=yes  reachable=yes  deg1_above_tol=0
+                                 greedy stalls at vertex 4 (f=129.700); nearest strictly lower vertex at distance r=5
+spur chain k=32 L=3            n=  225  greedy_stalls=yes  unique_min=yes  reachable=yes  deg1_above_tol=0
+                                 greedy stalls at vertex 5 (f=129.300); nearest strictly lower vertex at distance r=6
+spur chain k=32 L=4            n=  257  greedy_stalls=yes  unique_min=yes  reachable=yes  deg1_above_tol=0
+                                 greedy stalls at vertex 6 (f=128.900); nearest strictly lower vertex at distance r=7
+spur chain k=8 L=2             n=   49  greedy_stalls=yes  unique_min=yes  reachable=yes  deg1_above_tol=0
+                                 greedy stalls at vertex 4 (f=33.700); nearest strictly lower vertex at distance r=5
+spur chain k=128 L=2           n=  769  greedy_stalls=yes  unique_min=yes  reachable=yes  deg1_above_tol=0
+                                 greedy stalls at vertex 4 (f=513.700); nearest strictly lower vertex at distance r=5
+
+-- randomised variant, first 3 seeds --
+spur random k=32 L=2 seed 2234 n=  193  greedy_stalls=yes  unique_min=yes  reachable=yes  deg1_above_tol=0
+                                 greedy stalls at vertex 4 (f=134.463); nearest strictly lower vertex at distance r=5
+spur random k=32 L=2 seed 2235 n=  193  greedy_stalls=yes  unique_min=yes  reachable=yes  deg1_above_tol=0
+                                 greedy stalls at vertex 4 (f=137.302); nearest strictly lower vertex at distance r=5
+spur random k=32 L=2 seed 2236 n=  193  greedy_stalls=yes  unique_min=yes  reachable=yes  deg1_above_tol=0
+                                 greedy stalls at vertex 4 (f=149.720); nearest strictly lower vertex at distance r=5

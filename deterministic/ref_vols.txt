@@ -1,0 +1,27 @@
+=== BALL/SHELL VOLUMES, both centres, trap chain k=32 ===
+start vertex index = 0, degree 2
+centre 0 :  |B(0)|=1 s=1  |B(1)|=3 s=2  |B(2)|=6 s=3  |B(3)|=8 s=2  |B(4)|=11 s=3  |B(5)|=13 s=2  |B(6)|=16 s=3  |B(7)|=18 s=2  |B(8)|=21 s=3
+   Phi(centre 0, r=4) = 28/11 = 2.5455
+
+--- shells from each of the first cell's vertices ---
+  v=0 deg=2 shells 2 3 2 3 2 |B(4)|=11 Phi(4)=2.545
+  v=1 deg=3 shells 3 1 1 2 3 |B(4)|=8 Phi(4)=2.875
+  v=2 deg=2 shells 2 1 1 1 2 |B(4)|=6 Phi(4)=3.000
+  v=3 deg=2 shells 2 1 1 1 2 |B(4)|=6 Phi(4)=3.000
+  v=4 deg=2 shells 2 3 5 2 3 |B(4)|=13 Phi(4)=2.538
+  v=5 deg=3 shells 3 4 3 5 2 |B(4)|=16 Phi(4)=2.438
+
+=== R_max SWEEP, all Table 1 rows (theta=0.5) ===
+instance                8       16       24       32       48       64
+trap k=8               94       94       94       94       94       94
+trap k=32             384      384      384      384      384      384
+trap k=128           1535     1535     1535     1535     1535     1535
+trap k=256           3062     3062     3062     3062     3062     3062
+chorded 400          FAIL       82       82       82       82       82
+chorded 1600         FAIL      291      291      291      291      291
+barrier h=5          FAIL       98       98       98       98       98
+barrier h=20         FAIL       98       98       98       98       98
+barrier h=1000       FAIL       98       98       98       98       98
+latt d2 L20          FAIL     FAIL     FAIL     FAIL     1627     1627
+latt d3 L8           FAIL     1307     1307     1307     1307     1307
+latt d3 L12          FAIL     FAIL     FAIL     5830     5830     5830

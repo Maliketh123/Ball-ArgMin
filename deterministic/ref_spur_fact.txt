@@ -1,0 +1,10 @@
+FOUR-CELL FACTORIAL ON THE SECOND CORRIDOR GENERATOR (spur chain)
+theta=0.5, R_max=32, same q, same oracle as the main factorial.
+
+instance                ball-cont   ball-int shell-cont  shell-int | GEOM(int) SCHED(ball) SCHED(shell)
+spur k=32 L=1 (r=4)           348       1218        167        713 |      1.71      3.50      4.27
+spur k=32 L=2 (r=5)           372       1544        141       1065 |      1.45      4.15      7.55
+spur k=32 L=3 (r=6)           398       1933       FAIL       1138 |      1.70      4.86         -
+spur k=32 L=4 (r=7)           403       2323        162       1056 |      2.20      5.76      6.52
+spur k=8 L=2 (r=5)             87        392       FAIL        273 |      1.44      4.51         -
+spur k=128 L=2 (r=5)         1498       6152       FAIL       4233 |      1.45      4.11         -

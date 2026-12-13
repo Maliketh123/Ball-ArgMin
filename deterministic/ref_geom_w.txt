@@ -1,0 +1,203 @@
+=====================================================================
+ BALL vs SHELL: every family, one fixed setting per method
+ ball argmin: sigma0=2, beta=0.85, theta=0.5 (held-out), no operator
+ shell VND  : kmin=1, kmax=32.  Tabu/VNS at their best swept setting.
+ calls = every objective read, repeats included, identical accounting
+=====================================================================
+
+instance                    ball shell VND      Tabu Tabu+freq       VNS
+trap chain k=8                94       102       143       143       215
+trap chain k=32              384       414       575       575       890
+trap chain k=128            1535      1662      2303      2303      3559
+trap chain k=256            3062      3326      4607      4607      7018
+corridor N=400                82        55        55        55        55
+corridor N=1600              291       175       175       175       175
+barrier h=5                   98        78        78        78        79
+barrier h=20                  98        78        78        78        82
+barrier h=1000                98        78        78        78        89
+lattice d=2 L=20            FAIL      FAIL       113       113       134
+lattice d=3 L=8             1307       521        82        82       103
+lattice d=3 L=12            5830      1737       130       130       158
+
+--- 20 randomised trap chains, k=32 (medians over solved) ---
+
+  ball 388 (20/20)   shell VND 414 (20/20)   Tabu 24327 (20/20)   Tabu+freq 575 (20/20)   VNS 890 (20/20)
+
+--- non-chain families, 20 instances each, barrier height swept ---
+
+family                                    h      ball shell VND Tabu+freq
+random near-regular r=4, |V|=400          0    496/20     84/20     30/20
+random near-regular r=4, |V|=400         10    536/20    118/20     63/20
+random near-regular r=4, |V|=400         40    536/20    118/20     63/20
+random near-regular r=6, |V|=400          0    404/20    108/20     38/20
+random near-regular r=6, |V|=400         10    401/20    198/20     40/20
+random near-regular r=6, |V|=400         40    401/20    198/20     40/20
+random near-regular r=4, |V|=1600         0    704/20    121/20     42/20
+random near-regular r=4, |V|=1600        10   1708/20    312/20     89/20
+random near-regular r=4, |V|=1600        40   1708/20    312/20     89/20
+proximity 8-NN in R^2, |V|=400            0    808/20    467/20    197/20
+proximity 8-NN in R^2, |V|=400           10    584/20    419/20    245/20
+proximity 8-NN in R^2, |V|=400           40    584/20    419/20    245/20
+proximity 8-NN in R^4, |V|=400            0    674/20    368/20    104/20
+proximity 8-NN in R^4, |V|=400           10    551/20    293/20    129/20
+proximity 8-NN in R^4, |V|=400           40    551/20    293/20    129/20
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  2/20 seeds solved, mean 215
+    VNS kmax= 8 : 13/20 seeds solved, mean 228
+    VNS kmax=16 : 13/20 seeds solved, mean 228
+  --> chosen setting solved 2/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  2/20 seeds solved, mean 3565
+    VNS kmax=16 : 14/20 seeds solved, mean 3559
+  --> chosen setting solved 14/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  1/20 seeds solved, mean 7018
+    VNS kmax=16 : 13/20 seeds solved, mean 7213
+  --> chosen setting solved 1/20 seeds
+    VNS kmax= 2 : 20/20 seeds solved, mean 55
+    VNS kmax= 4 : 20/20 seeds solved, mean 55
+    VNS kmax= 8 : 20/20 seeds solved, mean 55
+    VNS kmax=16 : 20/20 seeds solved, mean 55
+  --> chosen setting solved 20/20 seeds
+    VNS kmax= 2 : 20/20 seeds solved, mean 175
+    VNS kmax= 4 : 20/20 seeds solved, mean 175
+    VNS kmax= 8 : 20/20 seeds solved, mean 175
+    VNS kmax=16 : 20/20 seeds solved, mean 175
+  --> chosen setting solved 20/20 seeds
+    VNS kmax= 2 : 11/20 seeds solved, mean 79
+    VNS kmax= 4 : 18/20 seeds solved, mean 83
+    VNS kmax= 8 : 20/20 seeds solved, mean 86
+    VNS kmax=16 : 20/20 seeds solved, mean 86
+  --> chosen setting solved 11/20 seeds
+    VNS kmax= 2 :  8/20 seeds solved, mean 82
+    VNS kmax= 4 : 18/20 seeds solved, mean 85
+    VNS kmax= 8 : 20/20 seeds solved, mean 88
+    VNS kmax=16 : 20/20 seeds solved, mean 88
+  --> chosen setting solved 8/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  8/20 seeds solved, mean 89
+    VNS kmax= 8 : 20/20 seeds solved, mean 101
+    VNS kmax=16 : 20/20 seeds solved, mean 101
+  --> chosen setting solved 8/20 seeds
+    VNS kmax= 2 : 12/20 seeds solved, mean 134
+    VNS kmax= 4 : 20/20 seeds solved, mean 137
+    VNS kmax= 8 : 20/20 seeds solved, mean 137
+    VNS kmax=16 : 20/20 seeds solved, mean 137
+  --> chosen setting solved 12/20 seeds
+    VNS kmax= 2 : 19/20 seeds solved, mean 103
+    VNS kmax= 4 : 20/20 seeds solved, mean 104
+    VNS kmax= 8 : 20/20 seeds solved, mean 104
+    VNS kmax=16 : 20/20 seeds solved, mean 104
+  --> chosen setting solved 19/20 seeds
+    VNS kmax= 2 : 19/20 seeds solved, mean 158
+    VNS kmax= 4 : 20/20 seeds solved, mean 159
+    VNS kmax= 8 : 20/20 seeds solved, mean 159
+    VNS kmax=16 : 20/20 seeds solved, mean 159
+  --> chosen setting solved 19/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds
+    VNS kmax= 2 :  0/20 seeds solved, mean 0
+    VNS kmax= 4 :  0/20 seeds solved, mean 0
+    VNS kmax= 8 :  8/20 seeds solved, mean 899
+    VNS kmax=16 : 13/20 seeds solved, mean 890
+  --> chosen setting solved 13/20 seeds

@@ -1,0 +1,33 @@
+WHAT THE TWO CORRECTION TERMS CONTRIBUTE (ball rule, theta=0.5, R_max=32)
+
+instance                  full   no leaf no recency   neither
+trap chain k=8              94        94        94        94
+trap chain k=32            384       384       384       384
+trap chain k=128          1535      1535      1535      1535
+trap chain k=256          3062      3062      3062      3062
+corridor N=400              82        83        82        83
+corridor N=1600            291       323       291       323
+barrier h=5                 98       116        98       123
+barrier h=20                98       109        98       109
+barrier h=1000              98       109        98       109
+lattice d=3 L=8           1307      1307      1307      1307
+lattice d=3 L=12          5830      5830      5830      5830
+
+20 randomised trap chains (medians):
+  full         20/20 solved, median 388
+  no leaf      20/20 solved, median 388
+  no recency   20/20 solved, median 388
+  neither      20/20 solved, median 388
+
+degree-one vertices above tolerance, per family (leaf term is live where >0):
+  trap chain k=8       0
+  trap chain k=32      0
+  trap chain k=128     0
+  trap chain k=256     0
+  corridor N=400       1
+  corridor N=1600      1
+  barrier h=5          1
+  barrier h=20         1
+  barrier h=1000       1
+  lattice d=3 L=8      0
+  lattice d=3 L=12     0

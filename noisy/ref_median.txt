@@ -1,0 +1,11 @@
+RUNNING MEAN vs RUNNING MEDIAN, trap chain k=32, 600 seeds per cell
+
+Method                  eta=0.5 mean/med   eta=1.0 mean/med   eta=2.0 mean/med 
+Shell, continuous        17.3 / 18.3       11.7 / 11.7        8.0 /  7.3    
+Textbook shell VND       46.7 / 46.8       49.3 / 50.7       50.8 / 50.5    
+Ball-ArgMin              69.5 / 69.2       69.5 / 72.2       71.3 / 67.5    
+Shell, integer           47.8 / 47.0       39.0 / 41.5       36.0 / 32.8    
+Ball, integer            85.3 / 81.5       83.0 / 82.5       83.3 / 83.0    
+Tabu+freq, l=8           93.0 / 94.2       93.0 / 94.2       90.5 / 91.7    
+Racing descent           99.3 / 98.8       98.7 / 99.5       95.7 / 95.2    
+Confidence ranking       98.7 / 98.5       98.8 / 98.0       94.8 / 96.3    

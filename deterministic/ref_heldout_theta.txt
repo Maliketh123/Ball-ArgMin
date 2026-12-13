@@ -1,0 +1,31 @@
+HELD-OUT SELECTION OF theta, operator-free horizon rule
+selection half = seeds 1234..1243, held-out half = seeds 1244..1253
+
+   theta | selection half         | held-out half         
+       0 | 10/10 solved, median   410 | 10/10 solved, median   410
+    0.05 | 10/10 solved, median   410 | 10/10 solved, median   410
+     0.1 | 10/10 solved, median   403 | 10/10 solved, median   403
+     0.2 | 10/10 solved, median   405 | 10/10 solved, median   407
+     0.3 | 10/10 solved, median   409 | 10/10 solved, median   424
+     0.5 | 10/10 solved, median   388 | 10/10 solved, median   394
+     0.8 | 10/10 solved, median   364 | 10/10 solved, median   365
+       1 | 10/10 solved, median   364 | 10/10 solved, median   348
+
+protocol picks theta = 0.8 on the selection half (median 364)
+held-out half at that theta: 10/10 solved, median 365
+held-out half with NO horizon rule: 10/10 solved, median 410
+
+cross-family check at theta = 0.8 (one fixed setting):
+instance            theta=sel    no rule
+trap chain k=8             91        122
+trap chain k=32           381        410
+trap chain k=128         1529       1562
+trap chain k=256         3072       3098
+corridor N=400             82         83
+corridor N=1600           291        323
+barrier h=5                98        135
+barrier h=20               98        135
+barrier h=1000             98        138
+lattice d=2 L=20         FAIL       1548
+lattice d=3 L=8          1307       1788
+lattice d=3 L=12         5830       5441

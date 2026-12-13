@@ -1,0 +1,24 @@
+=================================================================
+ THE MATCHED 2x2.  theta=0.5, R_max=32, same q, same oracle.
+ Columns: ball-cont  ball-int  shell-cont  shell-int
+=================================================================
+
+instance              ball-cont   ball-int shell-cont  shell-int | GEOM(int) PARAM(ball)
+trap chain k=8               94        195         36        191 |      1.02      2.07
+trap chain k=32             384        731        123        719 |      1.02      1.90
+trap chain k=128           1535       2875       FAIL       2831 |      1.02      1.87
+trap chain k=256           3062       5737       FAIL       5647 |      1.02      1.87
+chorded N=400                82        151         53        151 |      1.00      1.84
+chorded N=1600              291        511        233        511 |      1.00      1.76
+barrier h=5 w=1              98        195         78        229 |      0.85      1.99
+barrier h=20 w=2             98        207         78        229 |      0.90      2.11
+barrier h=1000 w=4           98        205         60        229 |      0.90      2.09
+lattice d=2 L=20           FAIL       FAIL       FAIL       FAIL |         -         -
+lattice d=3 L=8            1307       5593       FAIL        621 |      9.01      4.28
+lattice d=3 L=12           5830      29525       FAIL       1909 |     15.47      5.06
+
+--- 20 randomised trap chains k=32, median over solved ---
+  ball-cont    20/20 solved, median 388
+  ball-int     20/20 solved, median 748
+  shell-cont   15/20 solved, median 170
+  shell-int    20/20 solved, median 719

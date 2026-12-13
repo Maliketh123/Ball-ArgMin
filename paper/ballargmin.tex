@@ -1,0 +1,2785 @@
+\documentclass[11pt]{article}
+
+%% ------------------------------------------------------------------
+%% Springer Nature front-matter shim.
+%% To compile with Springer's own template instead, delete this shim
+%% block (down to the matching marker), change the line above to
+%%     \documentclass[sn-basic]{sn-jnl}
+%% and delete the \usepackage{natbib} line and \bibpunct below.
+%% The front matter and the entire body need no other change.
+%% ------------------------------------------------------------------
+\usepackage[letterpaper,margin=1.1in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{bm}
+\usepackage{tikz}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage[authoryear,round]{natbib}
+\bibpunct{(}{)}{;}{a}{}{,}
+\setlength{\tabcolsep}{4pt}
+\setlength{\parskip}{0pt}
+
+\makeatletter
+\newcommand{\fnm}[1]{#1}
+\newcommand{\sur}[1]{#1}
+\newcommand{\orgdiv}[1]{#1}
+\newcommand{\orgname}[1]{#1}
+\newcommand{\orgaddress}[1]{#1}
+\newcommand{\city}[1]{#1}
+\newcommand{\postcode}[1]{#1}
+\newcommand{\state}[1]{#1}
+\newcommand{\country}[1]{#1}
+\def\@authortext{}\def\@affiltext{}\def\@emailtext{}
+\def\@keywordstext{}\def\@abstracttext{}
+\renewcommand{\title}[2][]{\def\@title{#2}}
+\renewcommand{\author}[2][]{\def\@authortext{#2}}
+\newcommand{\affil}[2][]{\def\@affiltext{#2}}
+\newcommand{\email}[1]{\def\@emailtext{#1}}
+\newcommand{\keywords}[1]{\def\@keywordstext{#1}}
+\renewcommand{\abstract}[1]{\def\@abstracttext{#1}}
+\renewcommand{\maketitle}{%
+  \thispagestyle{plain}%
+  \begin{center}
+    {\LARGE\bfseries\@title\par}\vspace{1.4em}%
+    {\large\@authortext\par}\vspace{0.7em}%
+    {\small\@affiltext\par}\vspace{0.4em}%
+    {\small\texttt{\@emailtext}\par}%
+  \end{center}
+  \vspace{1.2em}%
+  {\small\noindent\textbf{Abstract}\par\vspace{0.3em}
+   \noindent\@abstracttext\par\vspace{0.9em}
+   \noindent\textbf{Keywords}\quad\@keywordstext\par}
+  \vspace{1.6em}}
+\makeatother
+%% ------------------------------ end of shim ------------------------
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcounter{subsubsubsection}[subsubsection]
+\renewcommand{\thesubsubsubsection}{\thesubsubsection.\arabic{subsubsubsection}}
+\newcommand{\subsubsubsection}[1]{\par\vspace{0.6\baselineskip}\refstepcounter{subsubsubsection}%
+  \noindent\emph{\thesubsubsubsection\hspace{0.6em}#1}\par\nobreak\vspace{0.2\baselineskip}\noindent\ignorespaces}
+
+\begin{document}
+
+\title[Ball-ArgMin for Corridor Landscapes]{Ball-ArgMin: A Variable
+Neighbourhood Descent Rule for Corridor Landscapes with Repeated Escape}
+
+\author[1]{\fnm{Nikhil} \sur{Acharya}}
+\email{25bma025@nith.ac.in}
+
+\affil[1]{\orgdiv{Department of Mathematics and Computing},
+\orgname{National Institute of Technology Hamirpur},
+\orgaddress{\city{Hamirpur}, \postcode{177005},
+\state{Himachal Pradesh}, \country{India}}}
+
+\abstract{Graph search moves between connected states to find a target. Because evaluating a
+state can be expensive, the aim is to reach the target with as few evaluations as
+possible. Greedy descent stops at a deceptive minimum; variable neighbourhood descent
+escapes by searching farther from the current state. Prior work has studied
+neighbourhood shape and width growth separately, and not their interaction when the
+search must escape repeatedly.
+
+We introduce Ball-ArgMin for this setting. It searches a geodesic ball, grows its
+width multiplicatively, penalises recent revisits and dead ends, and predicts when to
+widen rather than waiting for a stall. Its effect is largest when objective values are
+noisy. On chain-shaped landscapes with noisy evaluations it reaches the target in
+70\% of runs against 46\% for textbook shell descent at the same evaluation cost, and
+the gap holds across five instances, two noise levels, and tuned settings of both
+rules. A crossed experiment separates the two design choices: the ball geometry
+produces the reliability gain and contributes nothing to deterministic cost, while
+predictive widening produces a 7--9\% deterministic saving and is harmful under noise.
+On eight electrical networks the rule uses fewer evaluations at some starting buses
+and fails on cases that the standard descent solves.}
+
+\keywords{local search, variable neighbourhood descent, adaptive neighbourhood
+size, deceptive landscapes, empirical algorithmics}
+
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+Many search problems can be represented by a graph whose vertices are states and whose
+edges connect states that can be reached in one move. Each state has an objective
+value. The goal is to find a good state without evaluating every vertex, since each
+evaluation may be costly.
+ 
+Let $G=(\mathcal{V},\mathcal{E})$ be a graph with vertex set $\mathcal{V}$ and edge
+set $\mathcal{E}$. Each vertex $v$ has a non-negative objective value $f(v)$. From a
+given start vertex, the task is to find a vertex with $f(v)\le\epsilon$ while making
+as few evaluations of $f$ as possible. The threshold $\epsilon$ defines success. We
+measure cost by objective evaluations rather than running time, as is standard for
+local search on vertex-valued graphs \citep{llewellyn1989local} and graph-based
+nearest-neighbour retrieval \citep{malkov2018efficient}.
+ 
+Greedy descent moves to the best neighbour whenever that neighbour has a lower
+objective value. It succeeds if every vertex above the threshold has a neighbour
+with a strictly lower value. It stops at a deceptive minimum: a non-target vertex
+whose neighbours all have higher values.
+ 
+Variable neighbourhood descent addresses this failure
+\citep{mladenovic1997vns,hansen2003vns}. It searches a neighbourhood of width $w$
+around the current vertex $x$, rather than checking only immediate neighbours. When
+the search stalls, it increases the width; after progress, it resets the width to
+its minimum. A wider search can get past a deceptive minimum, while resetting limits
+cost during successful descent.
+ 
+On a graph, variable neighbourhood descent involves two linked choices. The first is
+neighbourhood shape. The original formulation uses nested neighbourhoods
+$N_1\subset N_2\subset\cdots$. On a graph, these can be geodesic balls $B(x,w)$,
+which contain all vertices within $w$ hops of $x$. A cheaper alternative is to
+evaluate only the shell $S(x,w)$, containing vertices exactly $w$ hops away
+\citep{diana2020vnd,lu2011neighborhood}. The second choice is how to update the
+width: textbook pseudocode increments an integer width by one, while trust-region
+and pattern-search methods often scale a real-valued quantity multiplicatively
+\citep{torczon1997pattern,audet2006mads}. Prior work has mostly studied these choices
+separately, with greater attention to neighbourhood shape
+\citep{duarte2018vnd,denbesten2001}.
+ 
+We study corridors with repeated escape: deceptive minima arranged in a chain, where
+the search must move uphill for several steps to escape each minimum before it can
+descend again. Long-path problems have this structure \citep{horn1994long}. It also
+arises whenever progress routinely requires backing out of a dead end, so that
+escape costs dominate the total search cost.
+ 
+We present Ball-ArgMin, designed to reduce the cost of repeated escapes. It searches
+geodesic balls, updates width multiplicatively, minimises a composite potential
+rather than the objective alone, and predicts when to widen.
+
+Our contributions in this work are as follows.
+\begin{enumerate}
+    \item We introduce Ball-ArgMin, a variable neighbourhood descent
+    rule for corridor landscapes with repeated escape, combining
+    geodesic-ball neighbourhoods, multiplicative width updates, a
+    composite potential, and predictive widening
+    (Section~\ref{sec:methods}).
+
+    \item We measure reliability and cost under noisy objective evaluations against
+    seven alternatives, including two baselines that allocate reads by statistical
+    separation, and derive the relationship between repeated reads and estimation
+    variance (Sections~\ref{sec:noisy} and~\ref{sec:noisyresults}).
+
+    \item We cross the two design choices and attribute their effects separately: the
+    ball geometry carries the reliability gain under noise, and predictive widening
+    carries the deterministic cost saving (Section~\ref{sec:attribution} and
+    Appendix~\ref{sec:ablation}).
+
+    \item We derive exact cost identities for repeated neighbourhood
+    evaluations during an escape, and an identity relating total cost
+    to route length and cost per hop (Appendix~\ref{app:ascent} and Section~\ref{sec:route}).
+
+    \item We compare Ball-ArgMin with standard methods on seven synthetic graph
+    families, a held-out corridor generator, and eight electrical networks, and
+    identify the conditions under which it is cheaper
+    (Sections~\ref{sec:scadaresults}--\ref{sec:oos}
+    and~\ref{sec:answer}).
+\end{enumerate}
+
+ 
+Table~\ref{tab:symbols} lists the symbols used throughout.
+
+\begin{table}[!t]\centering
+\caption{Symbols used in the paper.}
+\label{tab:symbols}\small
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{0.30\textwidth} @{\hspace{1.5em}} l >{\raggedright\arraybackslash}p{0.30\textwidth}@{}}
+\toprule
+Symbol & Meaning & Symbol & Meaning \\ \midrule
+$G=(\mathcal{V},\mathcal{E})$ & graph & $\alpha$, $\lambda$, $\mu$ & recency strength, recency decay, dead-end strength \\
+$f$ & objective value at a vertex & $\Delta\!f_m$ & range of $f$ over $V_m$ \\
+$\epsilon$ & target threshold & $\rho_m$, $\theta$ & horizon statistic and its threshold \\
+$d(u,v)$ & shortest-path distance & $j$ & number of rank gaps in the horizon average \\
+$B(x,w)$, $S(x,w)$ & geodesic ball and shell of width $w$ & $r$, $s_i(x)$ & escape distance; vertices exactly $i$ hops from $x$ \\
+$x_m$, $V_m$ & current vertex and neighbourhood at iteration $m$ & $\Phi$ & reset penalty of a ball ascent \\
+$w_m$ & width at iteration $m$ & $C$, $H$ & total objective calls and route length in hops \\
+$\mathcal{S}_{\mathrm{int}}$, $\mathcal{S}_{\mathrm{cont}}$ & integer and continuous width schedules & $\omega$, $\iota$ & cost-per-hop ratio and route-length ratio of two rules \\
+$\sigma_m$, $t_m$ & dispersion and stall count of $\mathcal{S}_{\mathrm{cont}}$ & $k$ & number of cells in a chain \\
+$\beta$ & shrink factor of $\sigma$ after progress & $\eta$, $n(v)$ & noise level; number of reads of vertex $v$ \\
+$q_m$ & composite potential & $w_{\max}$, $j_{\max}$ & width cap and horizon rank cap \\
+$h$, $L$ & barrier height; spur length or lattice side & $\delta$ & mean degree of a random near-regular graph \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Related Work}
+\label{sec:related}
+Local search performance depends on how candidate moves are defined and how much of the
+search space each step explores. Larger neighbourhoods can escape local minima, but they
+cost more to evaluate. Very large-scale neighbourhood search addresses this trade-off
+when neighbourhoods are too large to enumerate \citep{ahuja2002vlsn}. \citet{horn1994long} illustrate it with the long-path problem: a small search radius
+gets stuck in the corridor, while a large jump can skip ahead. These works motivate the
+width choice in variable neighbourhood descent, but do not study how to update the width
+between steps.
+
+The best neighbourhood also depends on the landscape. \citet{rajabi2023stagnation} study a stagnation-aware search that flips exactly $k$ bits
+and identify instances where ordinary bit mutation performs better. \citet{ochoa2018perturbation} relate operator performance to global landscape structure
+through local optima networks. Together, these studies show that no neighbourhood shape
+works best on every problem.
+
+Variable neighbourhood descent (VND) studies the width question directly, but prior
+work usually varies one design choice at a time. \citet{duarte2018vnd}
+list the update rule alongside the choice and ordering of neighbourhoods. \citet{diana2020vnd}, \citet{lu2011neighborhood}, and \citet{denbesten2001} compare neighbourhood types or traversal
+orders. \citet{battiti1994reactive} and \citet{hoos2002adaptive} instead adapt search parameters during a run. These studies do
+not test how neighbourhood shape and width updates interact, because one choice remains
+fixed while the other changes.
+
+Recent studies also focus on one part of the search. \citet{robles2025shake} compare five shake strategies within a fixed descent scheme.
+\citet{davidovic2025parallel} survey parallel variants without changing the width update.
+\citet{mussabayev2025vls} change the landscape rather than the
+neighbourhood. ADNS \citep{adns2025} adapts neighbourhood size from observed behaviour
+but fixes its shape. \citet{wallace2024minimal} gives conditions under which
+neighbourhood search beats blind search, using objective differences but no distance
+measure and assuming a deterministic objective. These studies do not examine the joint
+effects of neighbourhood shape, width updates, and noisy evaluations.
+
+Counting objective evaluations is also common in graph-based nearest-neighbour search.
+\citet{malkov2018efficient} use greedy descent on a hierarchical
+navigable small-world graph and count distance evaluations. \citet{wang2021annsurvey} compare graph-based methods on a shared benchmark. \citet{khanna2025sparse} study how sparse a graph can be while
+greedy descent still finds the true nearest neighbour. Geographic routing faces a
+similar local-minimum problem: \citet{karp2000gpsr} route packets to the
+neighbour closest to the destination and add a recovery rule for local minima. \citet{leong2006geographic} later removed that rule's planarity
+requirement.
+
+Algorithm ablations ask a related but different question. \citet{fawcett2016ablation} change one setting at a time between two configurations and
+measure each step's effect. This approach does not reveal interactions between settings.
+\citet{hutter2014fanova} estimate such interactions by
+decomposing performance variance into main and interaction effects with functional
+ANOVA. Their method identifies which parameters explain variation across a
+configuration space, but not the effect of one named choice at each level of another
+for a specific instance family.
+
+Recent surveys cover the broader VNS literature \citep{brimberg2023vns,dearmas2025survey}.
+The closest approach to our question is topological VNS by \citet{filipovic2024tvns}, which adds a parameter for neighbourhood shape as well as size.
+They compare shapes across problem classes but do not test them against different width
+schedules.
+
+In summary, prior work has studied neighbourhood shape and width adaptation separately.
+To our knowledge, their interaction has not been tested for graph-based variable
+neighbourhood descent.
+
+\section{Methodology}
+\label{sec:method}
+\subsection{Problem Setting}
+\label{sec:setting}
+We use a finite, simple, undirected graph $G=(\mathcal{V},\mathcal{E})$ and an
+objective $f:\mathcal{V}\to\mathbb{R}_{\ge0}$. Let $d(u,v)$ be the number of edges
+in a shortest path between $u$ and $v$, or $\infty$ if no such path exists. For a
+vertex $x$ and width $w$, define its geodesic ball and shell as follows:
+\[
+\begin{aligned}
+B(x,w)&=\{v\in\mathcal{V}: d(x,v)\le w\},\\
+S(x,w)&=\{v\in\mathcal{V}: d(x,v)=w\}.
+\end{aligned}
+\]
+Starting from a source $x_0$, the task is to find a vertex $v$ with $f(v)\le\epsilon$. In
+every instance used here the target is the unique vertex at or below $\epsilon$, and
+$\epsilon=10^{-3}$.
+ 
+We measure cost by the number of evaluations of $f$. A shared counting evaluator
+charges one call for every inspected vertex, including repeat inspections. We do not
+charge for breadth-first search over the graph, constructing a neighbourhood (which
+takes $\Theta(\mathrm{vol}_G(B(x,w)))$ adjacency operations), or sorting for the
+horizon rule. This model is appropriate when evaluating $f$ is the main cost, as in
+prior work on graph search and nearest-neighbour retrieval
+\citep{llewellyn1989local,malkov2018efficient}.
+ 
+\subsection{Datasets}
+\label{sec:data}
+We test the rule on three graph types. The first two are published electrical
+networks: transmission snapshots and distribution networks. We do not modify these
+graphs, so any search stalls arise from the data itself. The third type consists of
+synthetic graph families. Their generators are deterministic for a given seed and
+plant deceptive minima by design, allowing us to vary the structure under study.
+Appendix~\ref{app:gen} describes the generators.
+
+\subsubsection{Transmission Network Snapshots}
+\label{sec:scadadata}
+Our first system comprises five snapshots of the French high- and very-high-voltage
+transmission network. The operator's supervisory control and data acquisition
+systems supplied the snapshots, which \citet{josz2016ac} published in a standard power-flow
+format. Each snapshot records an operating state of an existing
+network. They contain 1,888--6,515 buses and have mean degree 2.4--2.5. Voltage
+typically falls toward electrically remote buses and rises near generation, creating
+local minima where descent can stall.
+ 
+\subsubsection{Published Distribution Networks}
+\label{sec:griddata}
+Our second system contains three published distribution networks. A feeder is a
+mostly linear sequence of buses with side branches, so its mean degree is near two.
+Voltage usually drops with distance from the substation and rises where load is
+light. The Oberrhein model contains four 20-kV feeders with geographic line and bus
+data. The Schutterwald model represents a town's low-voltage grid; \citet{kisse2020gis} built
+it from public building data, and it is served by 14 Oberrhein substations. The 906-bus European low-voltage feeder is part of the IEEE
+distribution test feeder set \citep{mather2018feeders}. All three are published
+models distributed with pandapower \citep{thurner2018pandapower}, not measurement
+records.
+ 
+\subsubsection{Synthetic Families}
+\label{sec:families}
+The cost identities apply when the search must escape repeatedly. The seven families
+below vary how often escape is needed and the surrounding landscape structure.
+ 
+\subsubsubsection{Trap Chains}
+\label{fam:trap}
+We use regular and randomised variants. Each graph is a line of $k$ cells, with one
+trap per cell. A cell contains an entry, a three-vertex pocket that slopes away from
+the target, and a backbone vertex behind a barrier of height $h=25$. We call $h$ the
+gate height. The cost is unchanged when $h$ varies from 5 to 400
+(Section~\ref{sec:results}). Greedy descent stops in the first pocket; the escape
+distance is four in every cell (Appendix~\ref{app:gen}). In the randomised variant,
+each cell gets an independently drawn depth, pocket offsets, and barrier height.
+ 
+\subsubsubsection{Spur Chains}
+\label{fam:spur}
+We use regular and randomised variants. Each graph is a line of $k$ cells, and each
+cell contains a spur of length $L$ ending in a terminal pair. Greedy descent follows
+the spur and stalls at its far end. The nearest vertex with a lower value is the next
+cell's backbone, at distance $r=L+3$ (Appendix~\ref{app:gen}). Unlike the trap
+chain, this generator lets us vary the escape distance directly.
+ 
+\subsubsubsection{Chorded Paths}
+\label{fam:chord}
+A path carrying four long-range chords and three raised
+junctions. This family is not a corridor, because its chords give the current vertex
+several geodesic rays toward the target rather than one.
+ 
+\subsubsubsection{Barrier Paths}
+\label{fam:barrier}
+A ramp, then a plateau of width $w$ at height $h$, then a
+descending tail. One plateau is cleared in a single widening, so escape is not
+repeated here.
+ 
+\subsubsubsection{Lattices}
+\label{fam:lattice}
+Two- and three-dimensional lattices, with a deceptive vertex near the start
+corner. These test neighbourhood growth rather than deception.
+ 
+\subsubsubsection{Random Near-Regular Graphs}
+\label{fam:random}
+A random Hamiltonian cycle plus chords to mean
+degree $\delta$, with the objective twice the breadth-first distance to the target.
+The diameter is logarithmic, as in any random graph of fixed mean degree, and there is no corridor.
+ 
+\subsubsubsection{Proximity Graphs}
+\label{fam:prox}
+Uniform points in $\mathbb{R}^2$ or $\mathbb{R}^4$ joined
+to their eight nearest neighbours, with the objective ten times the Euclidean
+distance to the target, a factor that sets its scale. This is the synthetic counterpart of a retrieval index.
+ 
+In the final two families, we plant deception as either a shallow dip or, when $h>0$,
+a pocket behind a barrier of height $h$. We check four conditions on each generated
+instance and discard any that fail (Appendix~\ref{app:repro}): greedy descent must
+stall; the target must be the unique global minimum; the target must be reachable; and
+no above-threshold vertex may have degree one. These checks ensure that the intended
+deception is present, success is well defined, the target can be reached, and no
+accidental dead end is introduced. We use consecutive seeds listed in
+Appendix~\ref{app:gen} until 20 instances pass. The discard rate ranges from 0 to 29\%.
+Filtering occurs before any method runs, so all five methods receive the same instances.
+ 
+\subsection{The Ball-ArgMin Rule}
+\label{sec:methods}
+
+Ball-ArgMin makes four choices: neighbourhood shape, width growth, move selection, and
+when to widen. We describe each choice below and then combine them in the algorithm.
+
+\subsubsection{Neighbourhood Geometry}
+\label{sec:geometry}
+At iteration $m$, the search is at $x_m$ and uses width $w_m$. Ball-ArgMin reads the
+geodesic ball $V_m=B(x_m,w_m)$, which includes every vertex within $w_m$ hops and
+contains $x_m$. The alternative is the shell $V_m=S(x_m,w_m)\cup\{x_m\}$, which
+reads only the boundary plus the current vertex. Including $x_m$ lets either method
+compare candidate values with the current value, and this evaluation is charged. A
+shell costs less per step and is the more common choice in the literature
+\citep{diana2020vnd,lu2011neighborhood}.
+
+\subsubsection{The Continuous Width Schedule}
+\label{sec:scont}
+The schedule $\mathcal{S}_{\mathrm{cont}}$ stores width as a real-valued dispersion $\sigma_m$
+and counts consecutive stagnant iterations in $t_m$. It has four constants. The dispersion
+starts at $\sigma_0=2$ and never falls below the floor $\sigma_{\min}=0.8$. After progress it
+shrinks by the factor $\beta$ toward the floor and $t_m$ goes back to zero. After a stall it
+grows by the factor $1.4$ and $t_m$ goes up by one. The integer width is then
+\[
+w_m=\lceil 2.2\sigma_m\rceil+2t_m .
+\]
+The ceiling converts $\sigma_m$ to an integer. The coefficient $2.2$ gives a starting
+width of $\lceil 2.2\sigma_0\rceil=5$ and, once $\sigma$ reaches its floor
+$\sigma_{\min}=0.8$, a minimum width of $2$. The term $2t_m$ increases the width by
+at least two after each consecutive stall. Starting from the initial settings,
+repeated stalls produce widths $5,9,13,19,25,34,46,61$; the integer schedule gives
+$1,2,3,4,5,6,7,8$. Multiplicative growth reaches distant escape points in fewer
+updates and skips intermediate widths, avoiding repeated evaluations of a ball's
+interior. We fix these constants rather than tune them
+(Appendix~\ref{app:impl}); Appendix~\ref{sec:tuning} shows how alternatives affect
+the results.
+
+\subsubsection{The Integer Width Schedule}
+\label{sec:sint}
+The schedule $\mathcal{S}_{\mathrm{int}}$ is the textbook update rule: $w$ is an
+integer, resets to $w_{\min}=1$ after an improvement, and increases by one after a
+stall.
+
+The two schedules are specific width-update rules, not the general ideas of ``discrete'' and
+``continuous'' widths. They differ in four ways at once. They start at different widths ($1$
+against $5$). They have different smallest widths ($1$ against $2$). They grow by different
+steps on a stall ($+1$ against at least $+2$). And they behave differently after progress,
+one resetting to $w_{\min}$ and the other shrinking multiplicatively toward a floor. Wherever
+this paper reports a ``schedule effect'', it means the ratio
+$\mathcal{S}_{\mathrm{int}}/\mathcal{S}_{\mathrm{cont}}$ for these two schedules. Separating
+the four differences would take at least sixteen cells.
+
+\subsubsection{The Composite Potential}
+\label{sec:potential}
+The rule selects moves by minimising a potential $q_m$, not the objective $f$ alone.
+At iteration $m$, it reads $f$ on the neighbourhood $V_m$ around its current vertex
+$x_m$. Let $\mathbb{T}=\langle x_0,\dots,x_{m-1}\rangle$ record the vertices visited
+so far, and let $\Delta\!f_m = \max_{v\in V_m} f(v) - \min_{v\in V_m} f(v)$ be
+the objective range in that neighbourhood. The parameters $\alpha$ and $\mu$ control
+the penalties for recent visits and dead ends; $\lambda$ controls how quickly the
+recency penalty fades. The indicator $\mathbb{1}[\cdot]$ is one when its condition
+holds and zero otherwise. For each $v\in V_m$, define
+\begin{equation}
+\begin{aligned}
+q_m(v) ={}& f(v) + \alpha\!\!\sum_{l\,:\,\mathbb{T}_l=v}\!\! e^{-(m-l)/\lambda}\,\mathbb{1}[v\neq x_m]\\
+&+ \mu\,\Delta\!f_m\,\mathbb{1}[\deg(v)=1 \wedge f(v)>\epsilon].
+\end{aligned}
+\label{eq:q}
+\end{equation}
+The middle term is a recency penalty inspired by Glover's tabu search
+\citep{glover1989tabu}. It discourages an immediate return to a recently visited
+vertex, with older visits receiving smaller penalties. The last term penalises a
+degree-one dead end by one neighbourhood range. Both terms use values already read,
+so they require no extra objective evaluations. Appendix~\ref{app:impl} lists the
+parameter settings; Appendix~\ref{app:ablate} measures each term's contribution in
+all four factorial cells.
+
+\subsubsection{The Horizon Rule}
+\label{sec:horizon}
+Most rules widen only after a step has failed. The horizon rule widens before that.
+It reads the values the iteration has already taken and asks one question: is the
+best vertex clearly better than the next one? If the best two are nearly tied, the
+step ahead has little to gain, so the rule widens at once.
+
+Sort the potentials on \(V_m\) from low to high. The gap between the best two is
+\(q_{(2)}-q_{(1)}\). Compare that gap with the average of the first \(j\) gaps in
+the same order. The ratio of the two is \(\rho_m\):
+\begin{equation}
+\begin{aligned}
+\rho_m &=
+\frac{q_{(2)}-q_{(1)}}{\displaystyle\frac{q_{(j+1)}-q_{(1)}}{j}}
+=\frac{j\bigl(q_{(2)}-q_{(1)}\bigr)}{q_{(j+1)}-q_{(1)}},\\
+j&=\min\bigl(|V_m|-1,7\bigr).
+\end{aligned}
+\label{eq:rho}
+\end{equation}
+A small \(\rho_m\) means the leader barely leads. When \(\rho_m<\theta\), with
+\(\theta=0.5\) throughout, the top two are too close. The iteration then counts as
+stagnant even if the minimiser moved, and the width grows. With fewer than four
+vertices, or with \(q_{(j+1)}=q_{(1)}\), we set \(\rho_m=+\infty\) and the rule
+stays off. Small shells and lattices give those two cases.
+
+A gap on its own carries the units of \(f\), so it says nothing until it is set
+against another gap. The full spread of the neighbourhood is fixed by its far end,
+which tells us little about the leader, while the first few gaps sit right beside
+it. Those gaps add up to \(q_{(j+1)}-q_{(1)}\), so dividing by \(j\) turns the sum
+into their average. The division also fixes the scale: evenly spaced potentials
+give \(\rho_m=1\) at every \(j\). Without it \(\rho_m\) would shrink as \(j\) grew,
+and one \(\theta\) could not suit every neighbourhood size. Scaling or shifting
+\(f\) leaves the ratio alone, so the same \(\theta\) carries from one instance to
+the next.
+
+A tie now tends to stay a tie, because one neighbourhood overlaps the next. The
+runner-up is still there after the move, still just behind, so the step after this
+one has little room to fall. We measured this over \(2\,116\) iterations with the
+rule switched off, so that it could not act on its own guess. After a firing, the
+next step failed to descend in \(0.127\) of cases. After a non-firing, in
+\(0.017\). Over all iterations the rate was \(0.109\) (Appendix~\ref{app:sweeps}).
+
+At \(\theta=0.5\) and \(j_{\max}=7\) the rule fires on \(0.835\) of iterations. It
+catches almost every stall, and it also widens early on many steps that would have
+gone down. That trade runs the right way here. Widening early costs one larger
+neighbourhood, while missing a stall costs every step spent in the trap.
+
+The two parts of \(j\) do different jobs. The first, \(|V_m|-1\), keeps
+\(q_{(j+1)}\) inside the neighbourhood, so a small one uses every gap it has. It
+also sets the floor of four vertices: at \(|V_m|=4\) it gives \(j=3\), the smallest
+average worth taking. The cap of \(7\) sets how often the rule speaks. A small cap
+weighs the leader against its nearest rivals alone, so the rule fires seldom. A
+large cap looks further down the order, so it fires often. At \(j_{\max}=3\) it
+fires on \(0.316\) of iterations, and \(0.332\) of those are followed by a failure
+to descend; at \(j_{\max}=7\) it fires on \(0.835\), and \(0.127\) of those are.
+Seven is a working point on that trade and not a derivation.
+Appendix~\ref{app:sweeps} measures what the rule foretells and what the choice
+costs.
+
+Predicting a stall instead of waiting for failure is not new in itself. \citet{rajabi2023stagnation} use a threshold derived from an improvement probability, and reactive schemes adapt to observed search behaviour \citep{battiti1994reactive,hoos2002adaptive}. What is specific here is the statistic of Eq.~\eqref{eq:rho}.
+
+\subsubsection{The Four Factorial Cells}
+\label{sec:cells}
+The first two choices are the ones analysed in Appendix~\ref{app:ascent};
+Appendix~\ref{sec:ablation} crosses them to measure what each contributes.
+Table~\ref{tab:design} shows the four combinations.
+
+\begin{table}[!htbp]\centering
+\caption{The factorial design: neighbourhood geometry crossed with width schedule. Ball-ArgMin
+is the ball with the continuous schedule, and the shell with the integer schedule is the
+textbook combination.}
+\label{tab:design}\small
+\begin{tabular}{l p{0.36\columnwidth} p{0.30\columnwidth}}
+\toprule
+ & schedule $\mathcal{S}_{\mathrm{int}}$ & schedule $\mathcal{S}_{\mathrm{cont}}$ \\ \midrule
+\textbf{ball} $B(x,w)$  & reset to $w_{\min}$, $+1$ on stagnation & \textbf{Ball-ArgMin} \\
+\textbf{shell} $S(x,w)$ & the textbook geometry and schedule & $w=\lceil 2.2\sigma\rceil+2t$ \\ \bottomrule
+\end{tabular}
+\end{table}
+
+All four variants choose the vertex that minimises the composite potential on $V_m$ and
+then update the width. They share the potential, horizon rule and threshold, target
+threshold $\epsilon=10^{-3}$, width cap, tie-breaking rule, and counting
+evaluator. Because they are deterministic, one run per instance is sufficient.
+Algorithm~\ref{alg:all} lists the variants and marks the two factors that differ. None is
+textbook VND: each minimises $q$ rather than $f$ and uses the horizon rule from
+Section~\ref{sec:horizon}. This factorial comparison isolates the effects of geometry
+and schedule within Ball-ArgMin; it does not test whether Ball-ArgMin beats textbook VND.
+
+\begin{algorithm}[htbp]\small
+\caption{The four factorial cells. Lines marked $\star$ carry the two factors and
+are the only differences among them.}
+\label{alg:all}
+\begin{algorithmic}[1]
+\REQUIRE Graph $G$, source $x_0$, objective $f$, width cap $w_{\max}$
+\STATE $x\gets x_0$; $\sigma\gets\sigma_0$ or $w\gets w_{\min}$; $t\gets0$; $\mathbb{T}\gets\langle\rangle$
+\WHILE{$f(x)>\epsilon$}
+\STATE \textbf{if} some $u\in\mathcal{N}(x)$ has $f(u)\le\epsilon$ \textbf{then return} $u$
+\STATE $\star$ $w_m \gets \lceil2.2\sigma\rceil+2t$ \ ($\mathcal{S}_{\mathrm{cont}}$) \quad or \quad $w$ \ ($\mathcal{S}_{\mathrm{int}}$)
+\STATE $\tilde{w}_m \gets \min(w_m,\,w_{\max})$ \COMMENT{clamped \emph{before} the neighbourhood is built, so nothing above the cap is ever constructed or read}
+\STATE $\star$ $V_m \gets B(x,\tilde{w}_m)$ \ (ball) \quad or \quad $S(x,\tilde{w}_m)\cup\{x\}$ \ (shell)
+\STATE read $f$ on $V_m$; \textbf{if} $\tilde{w}_m = w_{\max}$ and $\min_{v\in V_m}f(v)>\epsilon$ \textbf{then fail}
+\STATE form $q_m$ on $V_m$ by Eq.~\eqref{eq:q} \COMMENT{no further reads}
+\STATE $x'\gets\arg\min_{v\in V_m}q_m(v)$, ties to the lower index
+\STATE $\rho\gets$ Eq.~\eqref{eq:rho} over $q_m$, or $+\infty$ if undefined \COMMENT{no reads}
+\STATE append $x$ to $\mathbb{T}$
+\IF{$x'=x$ \textbf{or} $\rho<\theta$}
+\STATE $\star$ $t\gets t+1$, $\sigma\gets1.4\sigma$ \quad or \quad $w\gets w+1$
+\ELSE
+\STATE $\star$ $t\gets0$, $\sigma\gets\max(\sigma_{\min},\beta\sigma)$ \quad or \quad $w\gets w_{\min}$
+\ENDIF
+\STATE $x\gets x'$ \COMMENT{$x'\in V_m$ always; $x'=x$ on a stagnant step}
+\ENDWHILE
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Route Length and Cost per Hop}
+\label{sec:route}
+Two rules can reach the same target by routes of different lengths and at different
+evaluation costs. A rule that resets its width after each improvement may enter and
+then climb out of every deceptive pocket. A wider neighbourhood may let another rule
+jump past a pocket.
+
+Let $C$ be the total number of objective evaluations and $H$ the route length in
+graph hops. For each accepted move, we add the shortest-path distance between the old
+and new vertices. Thus, a four-edge move counts as four hops, even if it takes one
+iteration. The ratio $C/H$ is the average number of evaluations per hop; together,
+$C/H$ and $H$ separate evaluation cost from distance travelled.
+
+Take two rules $A$ and $B$ that solve the same instance. Let $\omega$ be the ratio of their
+average evaluation costs per hop, and let $\iota$ be the ratio of their route lengths, with
+$B$ in the numerator. Since $C=(C/H)H$, the ratio of their total costs is
+\begin{equation}
+\label{eq:iota}
+\frac{C_A}{C_B}=\frac{\omega}{\iota},
+\qquad
+\omega=\frac{C_A/H_A}{C_B/H_B},
+\qquad
+\iota=\frac{H_B}{H_A}.
+\end{equation}
+
+The ratios trade off against each other. Rule $A$ can cost more per hop yet be cheaper
+overall if rule $B$ travels far enough: $A$ uses fewer evaluations exactly when
+$\iota>\omega$. This follows directly from Eq.~\eqref{eq:iota}; observing the
+inequality whenever $A$ wins is therefore not independent evidence. Measuring
+$\omega$ and $\iota$ is still useful because their values show how route length and
+per-hop cost contribute to the total.
+
+For the ball rule as $A$ and the shell rule as $B$, $\omega$ reflects the number of
+vertices read per neighbourhood; for balls, this depends on neighbourhood volume and
+graph degree. The landscape determines $\iota$, the relative route length. The ball
+rule saves evaluations only when its shorter route offsets its higher cost per hop.
+
+\subsection{The Noisy Objective Evaluator}
+\label{sec:noisy}
+So far, we have assumed that every evaluation of $f$ returns the same value. If a
+method caches evaluations, it pays only once per vertex, so the repeated reads in
+Proposition~\ref{prop:ball} add no cost. We now consider a noisy evaluator, where each
+read gives a new observation and repeated reads can improve the estimate.
+ 
+Assume each evaluation of a vertex $v$ adds an independent normally distributed error
+$\varepsilon$ to $f(v)$, with standard deviation $\eta$. The observed value is
+\begin{equation}
+Y(v) \;=\; f(v) + \varepsilon , \qquad
+\varepsilon\sim\mathcal{N}(0,\eta^{2}).
+\label{eq:noisy}
+\end{equation}
+This model represents a simulation, sampled estimate, or physical measurement. The
+observations cannot be cached: each read of the same vertex provides new information.
+Let $n(v)$ be the number of reads of $v$, and let $Y_l(v)$ be its $l$th observation.
+The rule uses the running mean
+\begin{equation}
+\hat{f}(v) \;=\; \frac{1}{n(v)}\sum_{l=1}^{n(v)} Y_l(v),
+\qquad
+\mathrm{sd}\bigl[\hat{f}(v)\bigr] \;=\; \frac{\eta}{\sqrt{n(v)}} .
+\label{eq:runmean}
+\end{equation}
+ 
+The read counts of Proposition~\ref{prop:ball} are now sample counts.
+ 
+\begin{proposition}[Sampling gain of the ball]
+\label{prop:sampling}
+Consider an ascent of distance $r$ at $x$ under $\mathcal{S}_{\mathrm{int}}$, with
+the objective evaluator of Eq.~\eqref{eq:noisy} and estimates formed by Eq.~\eqref{eq:runmean}.
+At the end of the ascent, a vertex $v$ with $d(x,v)=i$ for $1\le i\le r$ satisfies
+\[
+\begin{aligned}
+\mathrm{sd}\bigl[\hat{f}(v)\bigr] &= \frac{\eta}{\sqrt{r-i+1}}
+&&\text{under ball geometry},\\
+\mathrm{sd}\bigl[\hat{f}(v)\bigr] &= \eta
+&&\text{under shell geometry}.
+\end{aligned}
+\]
+The ball therefore reduces the variance at distance $i$ by a factor of $r-i+1$,
+the same factor by which Proposition~\ref{prop:ball} charges it in objective calls.
+\end{proposition}
+\begin{proof}
+Proposition~\ref{prop:ball} gives $n(v)=r-i+1$ under ball geometry, since the shell
+at distance $i$ lies inside every ball of width $j\ge i$. Under shell geometry the
+shell at distance $i$ is evaluated at width $i$ alone, so $n(v)=1$. Substituting
+each count into Eq.~\eqref{eq:runmean} gives the two standard deviations.
+\end{proof}
+ 
+Proposition~\ref{prop:sampling} shows that the ball's reset penalty equals its
+sampling gain. Over an ascent, the ball takes $\sum_{j\le r}|B(x,j)|$ samples,
+while the shell takes $|B(x,r)|-1+r$; their ratio is $\Phi(x,r)$ from
+Corollary~\ref{cor:penalty}. With a deterministic evaluator, repeated reads add no
+information and caching removes their cost. With the noisy evaluator in
+Eq.~\eqref{eq:noisy}, those reads improve the estimate, so the ball's extra cost
+matches its gain in sampling.
+ 
+\subsection{Use of Large Language Models}
+\label{sec:llm}
+A large language model (Anthropic Claude) was used in the preparation of this work: in
+developing and checking the ascent-cost identities, in implementing the measurement
+programs and the instance generators, and in drafting and revising the manuscript. No
+reported quantity is a model output. Every quantity is produced by compiling and
+running the accompanying programs. The deterministic programs reproduce byte-for-byte
+against shipped references on two toolchains and two architectures; the programs for
+the noisy objective evaluator draw pseudo-random variates whose sequence is not
+specified across standard libraries, so they reproduce within sampling error. The
+author conceived the research question, directed all stages of the work, verified the
+results independently, and is solely responsible for the content of this paper,
+including any remaining error. The model is not an author.
+
+\subsection{Baselines and Reporting}
+\label{sec:protocol}
+We tune Tabu Search and variable neighbourhood search (VNS) separately on each
+instance. For Tabu Search, we test list lengths $\ell\in\{2,4,\dots,256\}$; for
+VNS, we test shake radii in $\{2,4,8,16\}$. The shake radius sets how far from the
+current vertex VNS draws a random restart. Appendix~\ref{app:impl} specifies both
+baselines. Each sweep has a budget of $5\times10^6$ objective calls. The four cells
+under study use fixed settings and a width cap of $w_{\max}=32$, rather than a call
+budget.
+
+The exception is Table~\ref{tab:noisetuned}: there, we tune the two continuous cells
+per instance, choosing settings on one seed block and evaluating them on another.
+Our reporting conventions favour the tuned baselines: we report only the cost of the
+best setting, not the calls used to test other settings. For VNS, we report the mean
+cost over successful seeds at the radius with the lowest such mean. Because the
+methods use different budget units, we match the width cap instead and set
+$w_{\max}=32$ for every width-capped rule. For twenty-instance results, the median
+is the upper median (the eleventh-smallest value). Appendix~\ref{app:sweeps} reports
+additional sweeps over the width cap and horizon threshold; all counts here use the
+fixed settings.
+ 
+\section{Results}
+\label{sec:perf}
+\subsection{Results on Transmission Network Snapshots}
+\label{sec:scadaresults}
+For the five snapshots in Section~\ref{sec:scadadata}, buses are vertices, transmission
+lines are edges, and bus voltage magnitude is the objective. The target is the bus with
+the lowest voltage. Table~\ref{tab:scada} reports the results. $N$ is the number of
+buses, and \emph{deg.} is the mean degree. The remaining columns report, in order, the
+number of starting buses where greedy descent stalls, where both rules reach the target,
+and where Ball-ArgMin is cheaper or cheapest. The final columns give the median
+Ball-ArgMin-to-shell-VND cost ratio for wins and losses; ratios below $1$ indicate savings.
+
+\begin{table}[!htbp]\centering
+\caption{The transmission snapshots. \emph{stalls} is the number of buses at which
+strict greedy descent on the voltage profile stalls, out of the buses that are not
+the weakest; every such bus is run on the two smaller snapshots and the first $700$
+in bus order on the three larger. \emph{both solve} counts the buses at which
+Ball-ArgMin and the shell VND both return the weakest bus, \emph{ball cheaper} those
+at which Ball-ArgMin costs less than the shell VND and \emph{ball cheapest} those at
+which it costs less than all six other rules. The last two columns are Ball-ArgMin
+divided by the shell VND, in median over the buses at which Ball-ArgMin is cheaper
+and in median over the remaining buses at which it is dearer, so the two together
+cover every bus counted in \emph{both solve}.}
+\label{tab:scada}\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Snapshot & $N$ & deg. & stalls & both solve & ball cheaper & ball cheapest & med.\ wins & med.\ losses \\ \midrule
+\texttt{case1888rte} & 1\,888 & 2.44 & 1\,883/1\,887 & 1\,883 & 142 & \textbf{25} & \textbf{0.899} & 1.854 \\
+\texttt{case2848rte} & 2\,848 & 2.42 & 2\,846/2\,847 & 2\,846 & 593 & \textbf{65} & \textbf{0.559} & 2.163 \\
+\texttt{case6470rte} & 6\,470 & 2.49 & 6\,468/6\,469 & 700 & 144 & \textbf{12} & \textbf{0.673} & 1.818 \\
+\texttt{case6495rte} & 6\,495 & 2.49 & 6\,493/6\,494 & 700 & 123 & \textbf{11} & \textbf{0.712} & 1.821 \\
+\texttt{case6515rte} & 6\,515 & 2.49 & 6\,513/6\,514 & 700 & 173 & \textbf{28} & \textbf{0.680} & 1.764 \\ \midrule
+Total & & & & 6\,829 & 1\,175 & \textbf{141} & & \\ \bottomrule
+\end{tabular}}
+\end{table}
+
+Greedy descent stalls at nearly every eligible starting bus in all five snapshots. Thus,
+local minima occur in operating states of real transmission networks, not only in synthetic
+graphs.
+
+Among the $6\,829$ starting buses where both Ball-ArgMin and textbook shell VND reach the
+target, Ball-ArgMin uses fewer calls on $1\,175$ ($17.2\%$) and is the cheapest of all seven
+methods on $141$ ($2.1\%$). It costs more on the remaining $82.8\%$. The median cost ratio
+is $1.76$--$2.16$ on losses and $0.56$--$0.90$ on wins. Overall, a randomly selected bus
+is more likely to cost more under Ball-ArgMin than under the textbook rule. Both rules
+solve every bus included in this comparison. Tabu Search and VNS receive per-bus tuning
+(eight tenures and four radii, respectively), while Ball-ArgMin uses one fixed setting.
+The largest saving is at bus $1276$ of
+\texttt{case1888rte}, where Ball-ArgMin needs $287$ calls against $1\,473$ for the cheapest
+alternative, a factor of $5.13$.
+
+Eq.~\eqref{eq:iota} splits the outcome into route inflation and cost per hop. Where Ball-ArgMin is cheaper, route inflation runs from $1.24$ to $2.80$ against costs per hop of
+$1.06$ to $1.74$. Where it is dearer, the ranges are $1.17$ to $1.55$ and $2.22$ to $2.93$.
+The two are of the same order, so the result at any bus depends on how closely they
+balance.
+
+\subsection{Results on Published Distribution Networks}
+\label{sec:gridresults}
+For the three published feeder models of Section~\ref{sec:griddata}, the objective and target
+are as before and the mean degree runs from $2.00$ to $2.05$. We run every non-target bus at
+which greedy descent stalls. Table~\ref{tab:feeder} uses the columns of
+Table~\ref{tab:scada}.
+
+\begin{table}[!htbp]\centering
+\caption{The three published distribution networks, with the columns of
+Table~\ref{tab:scada}. Every stalling bus is run here, so these are enumerations and
+not samples.}
+\label{tab:feeder}\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Network & $N$ & deg. & stalls & both solve & ball cheaper & ball cheapest & med.\ wins & med.\ losses \\ \midrule
+Oberrhein medium-voltage & 179 & 2.04 & 143/178 & 85 & 19 & \textbf{8} & \textbf{0.258} & 2.266 \\
+Schutterwald low-voltage & 2\,940 & 2.05 & 2\,936/2\,939 & 625 & 51 & \textbf{26} & \textbf{0.708} & 2.284 \\
+IEEE European low-voltage & 907 & 2.00 & 780/906 & 363 & 15 & \textbf{6} & \textbf{0.667} & 2.023 \\ \midrule
+Total & & & & 1\,073 & 85 & \textbf{40} & & \\ \bottomrule
+\end{tabular}}
+\end{table}
+
+Greedy descent stalls at $143$ of the $178$ non-target buses in Oberrhein, $2\,936$ of
+$2\,939$ in Schutterwald and $780$ of $906$ in the European feeder. Local minima therefore
+occur in the voltage profiles of the published networks too.
+
+Among the $1\,073$ buses at which Ball-ArgMin and the textbook shell VND both reach the
+target, Ball-ArgMin uses fewer calls at $85$ ($7.9\%$) and is cheapest of all seven methods
+at $40$. The median ratio is $2.02$ to $2.28$ over the buses it loses and $0.26$ to $0.71$
+over those it wins. Unlike the transmission snapshots, these networks leave some buses out:
+$58$, $2\,311$ and $417$ run buses are missing from \emph{both solve} because at least one
+of the two rules did not return the target. Re-running both rules at every stalled bus shows
+where. On Oberrhein every exclusion is Ball-ArgMin failing while the shell VND solves. On
+Schutterwald most are buses where both rules fail, and a few dozen are buses where only
+Ball-ArgMin fails. On the European feeder the exclusions are again mostly buses where both
+fail, with a handful where only the shell VND fails. Failures therefore fall on Ball-ArgMin
+at least as often as on the textbook rule, and the win rates above count only the buses
+where both succeed. The largest savings in each network are factors of $5.26$, $2.22$ and
+$4.13$. At bus $67$ in Oberrhein, Ball-ArgMin needs $23$ calls against $121$ for the
+cheapest alternative. At bus $683$ in Schutterwald it uses $229$ calls against $509$ for the
+shell VND, where the ball-integer rule, both shell-schedule variants and VNS fail and Tabu
+needs $5\,980$.
+
+The two quantities of Eq.~\eqref{eq:iota} are further apart here than on the transmission
+snapshots. Where Ball-ArgMin is cheaper, route inflation is $6.57$, $2.82$ and $5.67$ across
+the three networks, against costs per hop of $1.78$, $1.88$ and $2.20$. Where it is dearer,
+inflation is $1.00$, $1.35$ and $1.07$, against costs per hop of $2.35$, $3.15$ and $2.35$.
+The winning starts are therefore those where the shell rule has to walk several times as
+far, not those where the ball is cheap per hop. The synthetic results of Section~\ref{sec:results} agree: trap chains
+have inflation of $2.18$--$2.50$ against costs per hop of $2.01$--$2.30$, and chorded paths
+have inflation of $1.00$ against $1.49$ and $1.66$. On trap chains route inflation exceeds
+the cost per hop by only seven to eight per cent, matching the textbook-to-ball call ratio
+of $1.07$--$1.09$ in Table~\ref{tab:main}. On the distribution networks route inflation is two to three times
+larger while the cost per hop stays comparable, which gives savings of four to five times at
+the strongest of the $85$ winning buses.
+
+We also solved each of the eight networks from three initial conditions: its default
+initialisation, a flat start without voltage angles, and a direct-current start. The
+weakest-voltage bus and the reported savings do not change. On Oberrhein and Schutterwald
+every other reported value is unchanged too. On the European feeder the stall count ranges
+from $776$ to $793$ and the number of buses solved by both methods from $359$ to $371$. On
+the smallest transmission snapshot the number of buses where Ball-ArgMin is cheaper ranges
+from $142$ to $147$. These differences come from nearly tied bus voltages: the smallest
+difference between two distinct voltages in that snapshot is $1.1\times10^{-16}$ per unit,
+which can change the bus order between initialisations. We therefore freeze the voltage
+field for each experiment.
+
+\subsection{Comparison with Standard Methods}
+\label{sec:results}
+Table~\ref{tab:main} gives the objective calls six methods spend before reaching the
+target on thirteen instances. Each row is named by its generator parameters
+(Section~\ref{sec:families}): $k$ is the number of cells in a chain, $N$ the number of
+vertices on a path, $d$ and $L$ the dimension and side of a lattice, $h$ the barrier
+height, and $w$ the plateau width. The methods are
+Ball-ArgMin, the textbook shell VND, the shell geometry on the continuous schedule, Tabu
+Search with and without frequency memory, and variable neighbourhood search. The
+comparison is not parameter-matched: our rules carry nine parameters against two for the
+shell VND, and Tabu and VNS get a sweep on every instance. The table therefore shows where
+the method stands, not why.
+
+Ball-ArgMin is cheapest on $3$ of the $13$ rows. On the other $10$, at least one method
+beats it. Most chain rows go to the shell geometry on the continuous schedule, the cheapest
+cell of the ablation in Appendix~\ref{sec:ablation}. We include it to measure Ball-ArgMin
+against the best available configuration and not only the textbook rule.
+
+\begin{table}[!htbp]\centering
+\caption{Comparison of six methods on thirteen instances. Each entry is the number
+of objective calls the method spends before it first reaches the target. The ball
+under $\mathcal{S}_{\mathrm{cont}}$ and the shell VND run one fixed setting, while
+Tabu and VNS are given their best swept setting on each instance. Bold marks the
+cheapest method in a row, and several entries are bold where they tie. ``fails''
+means the rule reached its width cap without reaching the target. The VNS column is a
+mean over the seeds that solve, as Section~\ref{sec:protocol} describes.
+$^{\dagger}$The shell-continuous entry on the randomised row is a median over the
+$15$ of $20$ instances it solves and is not comparable with the others in that row.}
+\label{tab:main}\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Instance & Ball-ArgMin & shell VND & shell-cont. & Tabu & Tabu$+$freq & VNS \\ \midrule
+\multicolumn{7}{l}{\emph{Chain-structured deceptive landscapes}} \\
+Trap chain $k{=}8$   & 94 & 102 & \textbf{36} & 143 & 143 & 215 \\
+Trap chain $k{=}32$  & 384 & 414 & \textbf{123} & 575 & 575 & 890 \\
+Trap chain $k{=}128$ & \textbf{1\,535} & 1\,662 & fails & 2\,303 & 2\,303 & 3\,559 \\
+Trap chain $k{=}256$ & \textbf{3\,062} & 3\,326 & fails & 4\,607 & 4\,607 & 7\,018 \\
+Randomised $k{=}32$, median & \textbf{388} & 414 & 170$^{\dagger}$ & 24\,327 & 575 & 890 \\ \midrule
+\multicolumn{7}{l}{\emph{Everything else}} \\
+Chorded path $N{=}400$  & 82 & 55 & \textbf{53} & 55 & 55 & 55 \\
+Chorded path $N{=}1600$ & 291 & \textbf{175} & 233 & \textbf{175} & \textbf{175} & \textbf{175} \\
+Barrier path $h{=}5$, $w{=}1$    & 98 & \textbf{78} & \textbf{78} & \textbf{78} & \textbf{78} & 79 \\
+Barrier path $h{=}20$, $w{=}2$   & 98 & \textbf{78} & \textbf{78} & \textbf{78} & \textbf{78} & 82 \\
+Barrier path $h{=}1000$, $w{=}4$ & 98 & 78 & \textbf{60} & 78 & 78 & 89 \\
+Lattice $d{=}2$, $L{=}20$ & fails & fails & fails & \textbf{113} & \textbf{113} & 134 \\
+Lattice $d{=}3$, $L{=}8$  & 1\,307 & 521 & fails & \textbf{82} & \textbf{82} & 103 \\
+Lattice $d{=}3$, $L{=}12$ & 5\,830 & 1\,737 & fails & \textbf{130} & \textbf{130} & 158 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+The results fall into two groups. On the five chain rows, the textbook shell VND uses
+1.07--1.09 times as many calls as Ball-ArgMin, and frequency-memory Tabu uses
+1.48--1.52 times as many. This gap persists across a 32-fold range of instance sizes
+and under randomised potentials; Ball-ArgMin beats the shell VND on all 20 randomised
+instances. It is not the cheapest method on every row: shell geometry with the
+continuous schedule uses fewer calls, while Ball-ArgMin requires 2.61 and 3.12 times
+as many at $k=8$ and $k=32$, respectively.
+Ball-ArgMin is cheapest only on the two longest chains and the randomised row, where
+the shell-continuous cell fails. The horizon rule accounts for the 1.07--1.09 ratio:
+without it, the geometric-mean ratio over the same five rows is 0.995 rather than
+1.080 (Table~\ref{tab:horizon}).
+
+Randomisation changes $f$ but not the graph topology. As a result, the shell VND,
+frequency-memory Tabu, and VNS costs match the regular $k=32$ row: $414$, $575$, and
+$890$ calls. Recency-only Tabu behaves differently; its cost rises from $575$ to
+$24\,327$ calls.
+
+Table~\ref{tab:scalek} compares six rules on regular trap chains from $k=8$ to
+$k=4096$, reaching $20\,481$ vertices. Ball-ArgMin's advantage over textbook shell VND
+stays nearly constant: the shell rule uses 1.085 times as many calls at $k=8$ and
+1.086 times as many at $k=4096$. Shell geometry with the continuous schedule is
+cheapest at $k=8$ and $k=32$, but fails for every $k\ge128$. From $k=128$ onward,
+Ball-ArgMin is cheapest except at $k=512$, where VNS uses 1.6\% fewer calls. Thus,
+Ball-ArgMin continues to solve instances where the cheaper configuration fails. At
+$k=256$, increasing $h$ from 5 to 400 leaves its cost at 3,062 calls and the ratio
+at 1.086.
+
+\begin{table}[!htbp]\centering
+\caption{The six rules on regular trap chains at $h=25$, over a five-hundred-fold
+range of $k$. Entries are objective calls and ``fails'' marks a rule that reached
+its width cap or budget without returning the target. VNS is given its best swept
+setting at each size and was not run beyond $k=1024$. The last column
+is the textbook shell VND divided by Ball-ArgMin.}
+\label{tab:scalek}\small
+\begin{tabular}{rrrrrrrrr}
+\toprule
+$k$ & $\lvert V\rvert$ & Ball-ArgMin & ball, int. & shell, cont. & shell, int. & shell VND & VNS & vs.\ VND \\ \midrule
+8    & 41     & 94     & 195    & \textbf{36} & 191    & 102    & 93     & 1.085 \\
+32   & 161    & 384    & 731    & \textbf{123} & 719   & 414    & 409    & 1.078 \\
+128  & 641    & \textbf{1\,535}  & 2\,875  & fails & 2\,831  & 1\,662  & 3\,036  & 1.083 \\
+256  & 1\,281  & \textbf{3\,062}  & 5\,737  & fails & 5\,647  & 3\,326  & 6\,083  & 1.086 \\
+512  & 2\,561  & 6\,140  & 11\,451 & fails & 11\,279 & 6\,654  & \textbf{6\,045}  & 1.084 \\
+1024 & 5\,121  & \textbf{12\,258} & 22\,889 & fails & 22\,543 & 13\,310 & 23\,895 & 1.086 \\
+2048 & 10\,241 & \textbf{24\,520} & 45\,755 & fails & 45\,071 & 26\,622 & ---    & 1.086 \\
+4096 & 20\,481 & \textbf{49\,043} & 91\,497 & fails & 90\,127 & 53\,246 & ---    & 1.086 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+On the other eight rows, Ball-ArgMin is never cheapest. It uses 1.49 and 1.66 times as
+many calls as shell VND on the chorded paths, 1.26 times as many on each barrier path,
+and 2.51 and 3.36 times as many on the three-dimensional lattices. Tabu Search is
+cheaper still wherever it does not tie: on the $L=12$ lattice, Ball-ArgMin uses 44.8
+times as many calls as Tabu, and shell VND uses 13.4 times as many. On the chorded and
+barrier paths, Tabu ties shell VND.
+
+\subsection{Results on Non-Corridor Landscapes}
+\label{sec:nonchain}
+Table~\ref{tab:nonchain} reports results for the random near-regular and proximity
+families from Section~\ref{sec:families}. Each row covers 20 instances at one barrier
+height $h$. Here, $\delta$ is the random graph's mean degree and $|\mathcal{V}|$ is the
+number of vertices. The method columns show objective calls; the final column counts
+how many instances the textbook shell rule solves more cheaply than Ball-ArgMin.
+
+\begin{table}[!htbp]\centering
+\caption{Deceptive landscapes that are not corridors: twenty instances per family
+and barrier height, upper medians over solved runs with all methods solving
+$20/20$. $h=0$ plants a shallow dip, $h>0$ a pocket behind a raised gate. The last
+column counts, per instance rather than in median, how often the shell VND is
+cheaper than Ball-ArgMin. Bold marks the cheapest method in the row.}
+\label{tab:nonchain}\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Family & $h$ & ball & shell & Tabu & Tabu$+$freq & VNS & shell wins \\ \midrule
+Random $\delta{=}4$, $|\mathcal{V}|{=}400$ & 0 & 496 & 84 & \textbf{30} & \textbf{30} & 47 & 20/20 \\
+Random $\delta{=}4$, $|\mathcal{V}|{=}400$ & 10 & 536 & 118 & 63 & 63 & \textbf{52} & 19/20 \\
+Random $\delta{=}4$, $|\mathcal{V}|{=}400$ & 40 & 536 & 118 & 63 & 63 & \textbf{52} & 19/20 \\
+Random $\delta{=}6$, $|\mathcal{V}|{=}400$ & 0 & 404 & 108 & \textbf{38} & \textbf{38} & 55 & 20/20 \\
+Random $\delta{=}6$, $|\mathcal{V}|{=}400$ & 10 & 401 & 198 & \textbf{40} & \textbf{40} & 53 & 20/20 \\
+Random $\delta{=}6$, $|\mathcal{V}|{=}400$ & 40 & 401 & 198 & \textbf{40} & \textbf{40} & 53 & 20/20 \\
+Random $\delta{=}4$, $|\mathcal{V}|{=}1600$ & 0 & 704 & 121 & \textbf{42} & \textbf{42} & 62 & 20/20 \\
+Random $\delta{=}4$, $|\mathcal{V}|{=}1600$ & 10 & 1\,708 & 312 & 89 & 89 & \textbf{59} & 20/20 \\
+Random $\delta{=}4$, $|\mathcal{V}|{=}1600$ & 40 & 1\,708 & 312 & 89 & 89 & \textbf{59} & 20/20 \\
+Proximity $8$-NN, $\mathbb{R}^2$ & 0 & 808 & 467 & \textbf{197} & \textbf{197} & 283 & 20/20 \\
+Proximity $8$-NN, $\mathbb{R}^2$ & 10 & 584 & 419 & \textbf{245} & \textbf{245} & 348 & 20/20 \\
+Proximity $8$-NN, $\mathbb{R}^2$ & 40 & 584 & 419 & \textbf{245} & \textbf{245} & 348 & 20/20 \\
+Proximity $8$-NN, $\mathbb{R}^4$ & 0 & 674 & 368 & \textbf{104} & \textbf{104} & 134 & 19/20 \\
+Proximity $8$-NN, $\mathbb{R}^4$ & 10 & 551 & 293 & \textbf{129} & \textbf{129} & 147 & 20/20 \\
+Proximity $8$-NN, $\mathbb{R}^4$ & 40 & 551 & 293 & \textbf{129} & \textbf{129} & 147 & 20/20 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+These families contain planted deceptive minima but no corridor structure. If deception
+alone explained Ball-ArgMin's advantage, it should also perform well here; it does not.
+The shell rule is cheaper on 19 or 20 of the 20 instances in every family; the median
+Ball-ArgMin-to-shell call ratio ranges from 1.4 to 5.9. Tabu Search is cheaper than both
+methods. Costs also vary
+widely across instances: for the random $\delta=4$, $|\mathcal{V}|=1600$, $h=40$ family,
+Ball-ArgMin uses 346--1,903 calls, compared with 42--573 for the shell rule. Barrier height
+does not change the ranking. The $h=10$ and $h=40$ rows match because at $h=10$ the planted
+gate is already the highest-valued local vertex, and none of the methods selects it.
+
+\subsection{Testing the Conditions on a Held-Out Generator}
+\label{sec:oos}
+Ball-ArgMin is intended for repeated escapes from deceptive minima in corridors. We test
+this claim on a second corridor generator, the spur chain, which was held out during method
+design. We ran it with every method's settings unchanged.
+
+Each of the $k$ cells contains a backbone vertex $b_i$, a gate $g_i$ of height $h$
+connecting $b_i$ to $b_{i+1}$, and a spur $s_{i,1},\dots,s_{i,L}$ that slopes away
+from the backbone and ends in a triangle. The triangle ensures that no above-threshold
+vertex has degree one. This pocket differs from the trap-chain pocket, and its escape
+distance $r=L+3$ is adjustable; the trap chain fixes $r=4$. All four invariants from
+Section~\ref{sec:families} hold for every tested $L$ and $k$. Appendix~\ref{app:gen}
+describes the generator.
+
+Table~\ref{tab:oos} reports the results. Rows are labelled by $k$ and $L$; the second
+column gives escape distance $r$. The call columns report objective evaluations.
+\emph{VND/ball} is the textbook shell-VND cost divided by Ball-ArgMin's cost, and
+\emph{sched.} is the schedule effect under ball geometry. $\Phi$ and \emph{pred.}
+report the reset penalty and predicted ascent ratio from Corollary~\ref{cor:penalty}.
+
+\begin{table}[!htbp]\centering
+\caption{The second corridor generator, run once with every method at the settings
+used throughout. \emph{ball} is Ball-ArgMin. The shell-continuous column is at the
+same constants, is reported on the regular instances only, and ``fails'' marks a
+run that reached the width cap without returning the target.
+$\Phi$ and the predicted ascent ratio are Corollary~\ref{cor:penalty} evaluated at
+the vertex where greedy stalls in an interior cell, whose shell sequence is
+$(1,2,1,\dots,1,2,2)$ with $r-3$ interior ones.}
+\label{tab:oos}\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+ & & \multicolumn{5}{c}{objective calls} & \multicolumn{2}{c}{ratio} & \multicolumn{2}{c}{Cor.~\ref{cor:penalty}} \\
+\cmidrule(lr){3-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
+Instance & $r$ & ball & shell VND & shell cont. & Tabu$+$freq & VNS & VND/ball & sched. & $\Phi$ & pred. \\ \midrule
+Spur $k{=}32$, $L{=}1$ & 4 & 348 & 414 & \textbf{167} & 575 & 895 & 1.19 & 3.50 & 2.625 & 1.91 \\
+Spur $k{=}32$, $L{=}2$ & 5 & 372 & 510 & \textbf{141} & 543 & 1\,296 & 1.37 & 4.15 & 3.111 & 2.15 \\
+Spur $k{=}32$, $L{=}3$ & 6 & \textbf{398} & 606 & fails & 671 & 1\,746 & 1.52 & 4.86 & 3.600 & 2.40 \\
+Spur $k{=}32$, $L{=}4$ & 7 & 403 & 702 & \textbf{162} & 799 & 2\,190 & 1.74 & 5.76 & 4.091 & 2.65 \\ \midrule
+Spur $k{=}8$, $L{=}2$ & 5 & \textbf{87} & 126 & fails & 135 & 334 & 1.45 & 4.51 & 3.111 & 2.15 \\
+Spur $k{=}128$, $L{=}2$ & 5 & \textbf{1\,498} & 2\,046 & fails & 2\,175 & 5\,181 & 1.37 & 4.11 & 3.111 & 2.15 \\
+Spur $k{=}256$, $L{=}2$ & 5 & \textbf{3\,016} & 4\,094 & fails & 4\,351 & 10\,328 & 1.36 & --- & 3.111 & 2.15 \\ \midrule
+Spur $k{=}32$, $L{=}2$, randomised & 5 & \textbf{392} & 510 & --- & 543 & 1\,296 & 1.30 & --- & 3.111 & 2.15 \\ \bottomrule
+\end{tabular}}
+\end{table}
+
+Ball-ArgMin uses the fewest calls on five of the eight rows, and on the other three it
+is beaten only by the shell-continuous cell, supporting the held-out corridor result. The textbook shell rule uses 1.19--1.74 times as many calls
+as Ball-ArgMin, compared with 1.07--1.09 times as many on the trap chain. Frequency-memory
+Tabu uses 1.46--1.98 times as many. Ball-ArgMin also wins on all 20 randomised spur chains
+(seeds 2234--2253); its call ratio stays similar as $k$ grows 32-fold (1.45, 1.37, 1.37,
+and 1.36). Under ball geometry, the schedule effect is 3.50--5.76, while the geometry
+effect under $\mathcal{S}_{\mathrm{int}}$ is 1.45--2.20.
+
+The advantage increases with escape distance in these tests. As $r$ rises from 4 to 7,
+the shell-to-ball cost ratio rises from 1.19 to 1.74, and the schedule effect rises from
+3.50 to 5.76. However, changing $L$ also changes the graph size, from 161 to 257 vertices,
+so these results do not isolate escape distance. At the ascent vertex, ball volume grows
+as $r+4$, while total graph size grows as $(L+4)k+1$; this suggests that escape distance,
+rather than overall graph size, is the stronger driver, but does not establish it alone.
+
+The reset penalty $\Phi$ does not fix the size of either effect. The corollary predicts the
+ball-to-shell ascent ratio at $\mathcal{S}_{\mathrm{int}}$ as $1.91$, $2.15$, $2.40$ and
+$2.65$, and the measured geometry effects are $1.71$, $1.45$, $1.70$ and $2.20$. The spur
+chain at $L=1$ and the trap chain at $k=32$ share the shell sequence $(1,2,1,2,2)$ at the
+ascent vertex, $r=4$, $\Phi=2.625$ and the cell count, yet their schedule effects under ball
+geometry are $3.50$ and $1.90$. On the trap chain at $k=32$ the schedule changes the
+iteration count by $3.35$ times, from $20$ to $67$, and the calls per iteration by $0.57$,
+from $19.2$ to $10.9$. Their product is the call ratio of $1.90$. We did not measure the
+same decomposition for the spur at $L=1$.
+
+The shell-continuous column sits at a common setting and not at the cell's own best. The
+factorial holds the six schedule constants fixed across both geometries, and $\theta$ was
+chosen under ball geometry, so the column shows what the cell does at the setting used
+throughout. With its width held at $16$ and $\theta=0.1$, the cell returns the target on all
+seven rows at a geometric mean of $51.7$ calls, against $503.1$ for Ball-ArgMin. The
+comparison that does not depend on any such choice is the one against the textbook shell
+rule, which has no schedule constants to set.
+
+Finally, a randomised family allows an exact test on the per-instance comparison. A
+two-sided exact binomial test over twenty paired instances gives $p=1.9\times10^{-6}$ for
+Ball-ArgMin against the shell VND, on both the randomised trap chains and the randomised
+spur chains ($20/20$ each). The same value holds for $\mathcal{S}_{\mathrm{cont}}$ against
+$\mathcal{S}_{\mathrm{int}}$ under ball geometry on the trap chains ($20/20$, with disjoint
+ranges of $401$ against $695$). For the shell rule against Ball-ArgMin on the five
+non-corridor families of Table~\ref{tab:nonchain}, $p$ lies between $1.9\times10^{-6}$ and
+$4.0\times10^{-5}$ ($19$--$20$ of $20$).
+
+\subsection{Results under a Noisy Objective Evaluator}
+\label{sec:noisyresults}
+Under the evaluator of Eq.~\eqref{eq:noisy}, each read returns the objective plus an
+independent Gaussian draw of standard deviation $\eta$. Every rule acts on the running mean of its own reads, so a repeated
+read is worth something to all of them, and the ball simply takes more of them. A run stops
+at the first read whose running mean is at or below the target threshold, whether of the
+incumbent or of a neighbour, and succeeds if that vertex is the target. It fails if the
+width cap is reached with no mean below the threshold, if the call budget of $20\,000$ runs
+out, or if a mean falls below the threshold at a vertex that is not the target. We run six
+hundred seeds per cell on the regular trap chains at $k=8$ and $k=32$. The objective gaps
+there lie between $1$ and $4$, so $\eta=1$ is noise about the size of the gap the rule has
+to resolve. Table~\ref{tab:noisy} gives the success rate and the mean cost over the
+successful runs.
+
+\begin{table}[!htbp]\centering
+\caption{The four rules under a noisy objective evaluator on the regular trap chains, over six
+hundred seeds per cell. \emph{rate} is the percentage of runs returning the target,
+with its standard error, and
+\emph{calls} is the mean number of objective calls over those runs. At
+$\eta=0$ the objective evaluator is deterministic and every rule succeeds. Each
+such entry is one call below the corresponding entry of Table~\ref{tab:factorial}:
+the deterministic harness charges one confirming read of the incumbent at a run
+that ends by stopping on it, and the noisy harness returns on the read that
+satisfies the threshold without charging that extra one.}
+\label{tab:noisy}\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rrrrrrrrrr}
+\toprule
+ & & \multicolumn{2}{c}{Ball-ArgMin} & \multicolumn{2}{c}{ball, integer} & \multicolumn{2}{c}{shell, integer} & \multicolumn{2}{c}{shell, cont.} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+$k$ & $\eta$ & rate & calls & rate & calls & rate & calls & rate & calls \\ \midrule
+8  & 0.00 & 100\% & 93 & 100\% & 194 & 100\% & 190 & 100\% & 35 \\
+8  & 0.25 & $70.3\pm1.9$ & 121 & $\mathbf{83.2\pm1.5}$ & 289 & $44.8\pm2.0$ & 191 & $42.5\pm2.0$ & 35 \\
+8  & 0.50 & $70.2\pm1.9$ & 126 & $\mathbf{84.8\pm1.5}$ & 267 & $43.5\pm2.0$ & 189 & $38.7\pm2.0$ & 35 \\
+8  & 1.00 & $72.5\pm1.8$ & 128 & $\mathbf{83.5\pm1.5}$ & 288 & $43.3\pm2.0$ & 184 & $34.0\pm1.9$ & 36 \\ \midrule
+32 & 0.00 & 100\% & 383 & 100\% & 730 & 100\% & 718 & 100\% & 122 \\
+32 & 0.25 & $67.0\pm1.9$ & 421 & $\mathbf{84.3\pm1.5}$ & 798 & $37.8\pm2.0$ & 719 & $27.2\pm1.8$ & 117 \\
+32 & 0.50 & $65.0\pm1.9$ & 423 & $\mathbf{83.7\pm1.5}$ & 774 & $38.8\pm2.0$ & 709 & $19.7\pm1.6$ & 114 \\
+32 & 1.00 & $71.3\pm1.8$ & 434 & $\mathbf{84.5\pm1.5}$ & 819 & $39.2\pm2.0$ & 671 & $9.7\pm1.2$ & 123 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+The ball rules are more reliable under noise. Across the six noisy settings, they return
+the target in 65--85\% of runs, compared with 10--45\% for the shell rules. At $k=32$
+and $\eta=1$, the ball rules succeed in 71.3\% and 84.5\% of runs, compared with 39.2\%
+for the integer shell and 9.7\% for the continuous shell. This matches
+Proposition~\ref{prop:sampling}: ball geometry reads interior vertices at multiple widths,
+reducing each estimate's variance, while shell geometry reads each vertex only once.
+
+The continuous shell has the sharpest loss in reliability. It reads the fewest vertices,
+so it is cheapest with a deterministic objective, but its single read per vertex provides
+little information under noise. At $k=32$, its success rate falls from 100\% at $\eta=0$
+to 9.7\% at $\eta=1$, while its call count changes little. Its speed remains high, but
+it rarely returns the target under noise.
+
+Cost and reliability should be considered together. We divide mean cost by success rate
+to estimate calls per successful target; this can change the ranking from either table
+column alone. At $k=32$ and $\eta=0.5$, the estimates are 651 for Ball-ArgMin, 925 for
+the integer ball, 1,827 for the integer shell, and 579 for the continuous shell. At
+$\eta=1$, they are 609, 969, 1,712, and 1,268, respectively. The continuous shell is
+cheapest by this measure at $\eta=0.5$, despite succeeding in only about one run in five.
+At $\eta=1$, Ball-ArgMin is cheapest.
+
+Between the two ball rules, the integer schedule is more reliable at every tested noise
+level. At $k=32$, its success-rate advantage is 17.3, 18.7, and 13.2 percentage points
+at $\eta=0.25$, $0.5$, and $1$, respectively. It increases width by one after each
+stall, so it re-reads the interior at more widths before escaping; this costs 1.8--1.9
+times as many calls. The multiplicative schedule was chosen for deterministic search
+speed, but it is less reliable under noise. We measure this trade-off without optimising
+for either cost or reliability.
+
+The four rules of Table~\ref{tab:noisy} were all built for a deterministic objective.
+Table~\ref{tab:noisebase} adds the textbook shell rule, frequency-memory Tabu and two
+baselines built for noise. The first is a racing descent: it treats the incumbent and its
+neighbours as arms, spends reads on the arm with the lowest lower confidence bound until the
+best arm separates from the second, and keeps a recency list of length eight so that it can
+leave a trap. The second is the confidence-based ranking of \citet{halim2026confidence}. It compares all pairs of candidates with an unequal-variance
+test, ranks them by significant wins less losses, and spends further reads only on
+candidates tied with the top-ranked ones, capped per candidate in proportion to its own
+observed standard deviation.
+
+\begin{table}[!htbp]\centering
+\caption{Methods under the noisy objective evaluator on the regular trap chain at
+$k=32$, six hundred seeds per cell, ordered by cost. \emph{rate} is the percentage of
+runs returning the target with its standard error and \emph{calls} is the mean over
+those runs. The two confidence-driven baselines allocate reads by statistical
+separation rather than uniformly; Appendix~\ref{app:impl} gives both in full.}
+\label{tab:noisebase}\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{$\eta=0.5$} & \multicolumn{2}{c}{$\eta=1.0$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Method & rate & calls & rate & calls \\ \midrule
+Shell, continuous      & $16.7\pm1.5$ & 114 & $8.0\pm1.1$ & 128 \\
+Textbook shell VND     & $46.2\pm2.0$ & 406 & $49.5\pm2.0$ & 390 \\
+Ball-ArgMin            & $70.0\pm1.9$ & 422 & $69.3\pm1.9$ & 442 \\
+Shell, integer         & $44.2\pm2.0$ & 711 & $40.2\pm2.0$ & 675 \\
+Ball, integer          & $83.8\pm1.5$ & 752 & $86.0\pm1.4$ & 816 \\
+Tabu$+$freq, $\ell=8$  & $94.0\pm1.0$ & 1\,647 & $93.8\pm1.0$ & 1\,619 \\
+Racing descent         & $98.7\pm0.5$ & 1\,764 & $99.2\pm0.4$ & 1\,930 \\
+Confidence ranking \citep{halim2026confidence} & $\mathbf{99.0\pm0.4}$ & 3\,126 & $\mathbf{99.3\pm0.3}$ & 3\,168 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Ball-ArgMin is the least costly method with success above 60\%; methods costing less than
+its 422 calls succeed in no more than half of runs. Compared with textbook shell VND, it
+raises the success rate by 23.8 percentage points at $\eta=0.5$ and 19.8 points at
+$\eta=1$, at a similar cost (422 versus 406 calls). In the deterministic tests,
+shell VND uses about 1.08 times as many calls as Ball-ArgMin. Under noise, Ball-ArgMin's
+higher success rate comes at nearly the same cost. The confidence-driven methods reach higher success rates
+but require more calls. Confidence ranking succeeds in 99.0\% of runs at 3,126 calls, 7.4
+times Ball-ArgMin's cost, and in 94.8\% of runs at $\eta=2$. Racing descent succeeds in
+98.7\% of runs at 1,764 calls. Here, pairwise tests increase success by 0.3 percentage
+points over racing descent at 1.77 times the cost.
+
+The extra reads alone do not explain the ball's result. Giving the continuous shell $r$ reads
+of every neighbourhood vertex buys it the same variance reduction, at a cost it pays openly.
+Over two hundred seeds at $\eta=1$ it reaches $16.5$ per cent at $560$ calls with $r=5$,
+against $67.0$ per cent at $437$ for Ball-ArgMin: a gap of fifty points, or $11.9$ standard
+errors, at a higher cost. At $\eta=0.5$ it reaches $28.5$ per cent at $576$ calls against
+$66.0$ per cent at $420$, a gap of $8.1$ standard errors. What the ball does and the shell does not is
+re-read the same interior across consecutive iterations, so its estimates build up along the
+path it walks and not within one sphere.
+
+The choice of estimator does not drive the result either. \citet{doerr2019median} show that the median of repeated samples is invariant to rescaling of
+the objective and recovers the undisturbed value from a logarithmic number of samples under
+concentrated noise, where averaging can fail. Replacing every running mean in our harness
+with a running median moves no rule by more than four points at $\eta=0.5$, $1$ and $2$.
+Every difference lies within two standard errors, and the ordering of
+Table~\ref{tab:noisebase} is unchanged.
+
+The success threshold interacts with the noise. The target carries $f=0$ and the
+threshold is $10^{-3}$, so the running mean of $n$ reads of the target is distributed
+as $\mathcal{N}(0,\eta/\sqrt{n})$ and falls below the threshold with probability about
+one half for every $n$. In that regime no amount of sampling makes the target easier
+to confirm, and success is governed by how often a rule re-tests a vertex it has
+already read. Table~\ref{tab:thresh} therefore repeats the comparison at thresholds
+set relative to the noise. The nearest non-target value on this instance is $4.0$, and
+a run that stops at a non-target counts as a failure.
+
+\begin{table}[!htbp]\centering
+\caption{Ball-ArgMin and textbook shell VND at four success thresholds, regular trap
+chain at $k=32$, six hundred seeds per cell. Standard errors are 2.0 points or less.
+Mean calls over the runs that returned the target are $382$--$482$ for Ball-ArgMin and
+$381$--$406$ for the textbook rule at every setting.}
+\label{tab:thresh}\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{$\eta=0.5$} & \multicolumn{2}{c}{$\eta=1.0$} & \multicolumn{2}{c}{$\eta=2.0$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+$\epsilon$ & ball & shell & ball & shell & ball & shell \\ \midrule
+$10^{-3}$ & 70.0\% & 46.2\% & 69.3\% & 49.5\% & 68.7\% & 50.0\% \\
+$0.5$     & 100.0\% & 86.2\% & 95.3\% & 68.2\% & 84.7\% & 58.7\% \\
+$1.0$     & 100.0\% & 97.7\% & 99.7\% & 85.0\% & 94.3\% & 65.2\% \\
+$2.0$     & 100.0\% & 100.0\% & 99.7\% & 94.5\% & 93.3\% & 64.7\% \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Both rules improve as the threshold loosens, and Ball-ArgMin leads at every setting
+except $\epsilon=2$ with $\eta=0.5$, where both reach every run. The size of the lead
+tracks the noise level rather than the threshold: at $\epsilon=1$ it is $2.3$, $14.7$
+and $29.1$ points as $\eta$ rises through $0.5$, $1$ and $2$. The advantage is
+therefore a property of the noise-dominated regime and not of the threshold, and it is
+smallest where the problem is easy enough that the extra interior reads buy nothing.
+
+Nor does the result depend on the schedule constants. Table~\ref{tab:noisesens} runs
+Ball-ArgMin at the published constants and at four others, moving the horizon threshold to
+$0.05$ and the sustained width from $5$ to $2$, $8$ and $24$. Success stays between $68$ and
+$74$ per cent over a tenfold range of the threshold and a fourfold range of the width, and
+leaves that band only as the width approaches the cap, where it falls to $48$--$52$ per
+cent. The constants of Section~\ref{sec:methods} are therefore not a tuned operating point
+for this result, and a sustained width chosen for the noise level reaches further than any
+of them, as the next comparison shows.
+
+\begin{table}[!htbp]\centering
+\caption{Ball-ArgMin under the noisy objective evaluator at five settings of the
+schedule constants, regular trap chain at $k=32$, six hundred seeds per cell. The
+sustained width is $\lceil \text{coef}\cdot\max(\sigma_0,\sigma_{\min})\rceil$ and the
+width cap is $32$.}
+\label{tab:noisesens}\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{$\eta=0.5$} & \multicolumn{2}{c}{$\eta=1.0$} & \multicolumn{2}{c}{$\eta=2.0$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Setting & rate & calls & rate & calls & rate & calls \\ \midrule
+Published, width $5$, $\theta=0.5$   & 71.0\% & 421 & 69.0\% & 442 & 68.2\% & 482 \\
+Width $5$, $\theta=0.05$             & 71.2\% & 472 & 68.0\% & 555 & 73.8\% & 641 \\
+Width $8$, $\theta=0.05$             & 72.0\% & 426 & 69.2\% & 436 & 73.5\% & 488 \\
+Width $2$, $\theta=0.05$             & 72.7\% & 749 & 73.7\% & 685 & 73.2\% & 735 \\
+Width $24$, $\theta=0.5$             & 48.0\% & 341 & 49.5\% & 346 & 51.8\% & 348 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Tabu and VNS get their best swept setting on each instance (Section~\ref{sec:protocol}),
+while the two continuous cells have so far run one setting throughout.
+Table~\ref{tab:noisetuned} gives both cells the same courtesy. For each instance and noise
+level we sweep the sustained width from $1$ to $32$ against thresholds $0$, $0.05$, $0.2$
+and $0.5$, each on six hundred seeds, and take the setting with the highest success
+rate. We re-measure it on six hundred further seeds disjoint from the sweep, because a maximum over a grid of one hundred and
+twenty-eight points is biased upward by the selection itself.
+
+\begin{table}[!htbp]\centering
+\caption{Each continuous cell at its own best setting under the noisy objective
+evaluator. \emph{w} is the sustained width the sweep selected. Rates are over six
+hundred seeds disjoint from the sweep, with their standard errors, and \emph{calls}
+is the mean over the runs that returned the target. The last column is Ball-ArgMin at
+the constants used elsewhere in the paper, for scale.}
+\label{tab:noisetuned}\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & & \multicolumn{3}{c}{ball, tuned} & \multicolumn{3}{c}{shell, tuned} & \multicolumn{2}{c}{ball, as published} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-10}
+Instance & $\eta$ & rate & calls & $w$ & rate & calls & $w$ & rate & calls \\ \midrule
+Trap $k{=}8$     & 0.5 & $\mathbf{71.5\pm1.8}$ & 145 & 4 & $40.8\pm2.0$ & 122 & 2 & 69.7\% & 128 \\
+Trap $k{=}8$     & 1.0 & $\mathbf{72.2\pm1.8}$ & 186 & 3 & $43.3\pm2.0$ & 8 & 16 & 68.3\% & 130 \\
+Trap $k{=}32$    & 0.5 & $\mathbf{69.8\pm1.9}$ & 526 & 5 & $48.5\pm2.0$ & 295 & 3 & 70.7\% & 422 \\
+Trap $k{=}32$    & 1.0 & $\mathbf{67.8\pm1.9}$ & 561 & 5 & $33.0\pm1.9$ & 459 & 2 & 71.7\% & 444 \\
+Trap $k{=}128$   & 0.5 & $\mathbf{68.8\pm1.9}$ & 2\,203 & 5 & $54.2\pm2.0$ & 1\,234 & 3 & 67.5\% & 1\,547 \\
+Trap $k{=}128$   & 1.0 & $\mathbf{72.5\pm1.8}$ & 2\,627 & 2 & $31.5\pm1.9$ & 1\,879 & 2 & 64.2\% & 1\,607 \\
+Spur $k{=}32$, $L{=}2$ & 0.5 & $\mathbf{72.8\pm1.8}$ & 438 & 4 & $48.2\pm2.0$ & 273 & 3 & 66.5\% & 437 \\
+Spur $k{=}32$, $L{=}2$ & 1.0 & $\mathbf{69.7\pm1.9}$ & 432 & 3 & $50.2\pm2.0$ & 277 & 3 & 68.8\% & 452 \\
+Spur $k{=}32$, $L{=}4$ & 0.5 & $\mathbf{72.0\pm1.8}$ & 571 & 2 & $47.3\pm2.0$ & 308 & 3 & 70.0\% & 471 \\
+Spur $k{=}32$, $L{=}4$ & 1.0 & $\mathbf{67.3\pm1.9}$ & 435 & 9 & $45.5\pm2.0$ & 275 & 3 & 66.7\% & 480 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Tuning does not rescue the shell. The ball leads on all ten cells, by $14$ to $41$ points,
+and every gap is at least five times the standard error of the difference. No setting in the
+sweep took the shell past $55$ per cent on any instance. The widths picked for the ball are
+small, between $2$ and $9$, so what the sweep selects is more iterations over a narrow
+interior and not a wide read. Against the constants used elsewhere, tuning moves Ball-ArgMin
+by less than two standard errors on eight of the ten cells and lowers it on two, so those
+constants already sit at the best the sweep finds. This agrees with
+Table~\ref{tab:noisesens}, which measures the same flat band across five settings at one
+instance.
+
+Two entries come from the generators and are not results. On the trap chain at $k=8$ the
+target lies at graph distance $2k=16$ from the start, so a shell of width $16$ reads a sphere
+that contains it and returns in eight calls. It succeeds on $43.3$ per cent of runs only
+because the noisy read of the target has to pass the threshold. The shell's cheap entries on
+the spur chains at width $3$ are the same effect at a shorter range.
+
+\subsection{Attribution of the Two Design Choices}
+\label{sec:attribution}
+Ball-ArgMin changes two things at once: it reads a ball where the textbook rule reads a
+shell, and it widens on the gap structure of the composite potential instead of waiting
+for a stall. Table~\ref{tab:twobytwo} crosses the two. Setting $\theta=0$ disables the
+horizon rule, so widening then happens only when the argmin returns the current vertex.
+
+\begin{table}[!htbp]\centering
+\caption{Geometry crossed with the horizon rule under the noisy objective evaluator,
+continuous schedule at the published constants, six hundred seeds per cell. Standard
+errors are 1.9 points or less. \emph{calls} is the mean over the runs that returned
+the target.}
+\label{tab:twobytwo}\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & & \multicolumn{2}{c}{ball, horizon} & \multicolumn{2}{c}{ball, no horizon}
+   & \multicolumn{2}{c}{shell, horizon} & \multicolumn{2}{c}{shell, no horizon} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+Instance & $\eta$ & rate & calls & rate & calls & rate & calls & rate & calls \\ \midrule
+Trap $k{=}8$           & 0.5 & 69.3\% & 125 & 67.5\% & 146 & 37.0\% & 35 & 42.2\% & 59 \\
+Trap $k{=}32$          & 0.5 & 68.5\% & 422 & 72.7\% & 485 & 18.7\% & 114 & 39.8\% & 286 \\
+Trap $k{=}128$         & 0.5 & 66.8\% & 1\,548 & 71.3\% & 1\,805 & 3.0\% & 559 & 41.0\% & 1\,226 \\
+Spur $k{=}32$, $L{=}2$ & 0.5 & 66.3\% & 437 & 73.2\% & 441 & 19.2\% & 167 & 38.7\% & 440 \\
+Spur $k{=}32$, $L{=}4$ & 0.5 & 68.3\% & 475 & 73.5\% & 449 & 32.7\% & 174 & 38.8\% & 279 \\ \addlinespace
+Trap $k{=}8$           & 1.0 & 69.5\% & 129 & 69.3\% & 147 & 32.5\% & 36 & 41.7\% & 59 \\
+Trap $k{=}32$          & 1.0 & 68.7\% & 434 & 70.2\% & 595 & 9.8\% & 136 & 32.8\% & 308 \\
+Trap $k{=}128$         & 1.0 & 62.3\% & 1\,619 & 74.8\% & 2\,357 & 2.2\% & 544 & 34.0\% & 1\,357 \\
+Spur $k{=}32$, $L{=}2$ & 1.0 & 68.0\% & 448 & 74.7\% & 445 & 6.2\% & 151 & 38.3\% & 414 \\
+Spur $k{=}32$, $L{=}4$ & 1.0 & 68.8\% & 468 & 72.2\% & 474 & 16.2\% & 165 & 39.8\% & 287 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+Geometry decides the outcome under noise. The ball reaches $62.3$ per cent or more on
+every cell in both horizon settings, and the shell reaches at most $42.2$ per cent on
+any cell in either setting. Removing the horizon rule does not move the ball out of
+that band: it raises the rate on eight of the ten cells, by up to $12.5$ points, and
+raises the cost by up to $46$ per cent. Removing it from the shell raises the rate on
+all ten cells, by $5$ to $38$ points. On the longest chain the horizon rule reduces
+the shell to $3.0$ and $2.2$ per cent, against $41.0$ and $34.0$ per cent without it.
+The widening test reads a gap between sorted potentials, and under noise those gaps
+carry the noise, so the test fires on sampling error and widens the shell past the
+escape distance.
+
+The deterministic results run the other way. There the horizon rule produces the whole
+margin over textbook shell VND, $1.080$ with it and $0.995$ without, and the ball
+geometry produces none of it. The two choices therefore act in different regimes: the
+ball buys reliability when values are noisy and costs calls when they are exact, and
+the horizon rule buys calls when values are exact and costs reliability when they are
+noisy. Neither reinforces the other, and the sweep of Table~\ref{tab:noisetuned}
+selected $\theta=0$ for the shell on six of its ten cells for this reason.
+
+\subsection{Control Experiments}
+\label{sec:answer}
+The random and proximity families of Section~\ref{sec:nonchain} differ from the trap chains
+in topology and in the kind of deception planted. They show where the advantage is but not
+what produces it. Two controls separate the two, each deleting one feature and keeping the
+other.
+
+\subsubsection{Control 1: Deception Removed, Topology Kept}
+\label{sec:control1}
+Control 1 keeps the trap-chain topology and removes the deception: the gate
+descends monotonically and the pocket vertices sit above their entry, so greedy descent
+solves it.
+
+\begin{table}[!htbp]\centering
+\caption{The trap chain with the deception removed (left), beside the original trap chain
+(right). The graph is identical in both and only $f$ differs. The ordering reverses: the
+shell rule becomes twice as cheap.}
+\label{tab:control}\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{deception removed} & \multicolumn{2}{c}{with deception} \\
+Instance & ball & shell & ball & shell \\ \midrule
+Chain $k{=}8$   & 74 & \textbf{40} & \textbf{94} & 102 \\
+Chain $k{=}32$  & 311 & \textbf{160} & \textbf{384} & 414 \\
+Chain $k{=}128$ & 1\,271 & \textbf{640} & \textbf{1\,535} & 1\,662 \\
+Chain $k{=}256$ & 2\,551 & \textbf{1\,280} & \textbf{3\,062} & 3\,326 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+This control rules out ball volume as the sole explanation. On a path, a ball grows
+linearly with width ($2w+1$), while on a random near-regular graph it grows much faster
+until it covers the graph (Table~\ref{tab:volumes}). If volume alone determined cost,
+the ball rule should remain cheaper on the path after deception is removed. Instead,
+the shell rule is 1.85--1.99 times cheaper, even though the graph and its ball volumes
+are unchanged. Only the objective $f$ differs, so volume alone cannot explain the
+observed cost difference.
+
+\subsubsection{Control 2: Corridor Removed, Deception Kept}
+\label{sec:control2}
+Control 2 keeps the planted deception and removes the corridor, which is what the random
+near-regular and proximity graphs of Table~\ref{tab:nonchain} do. On them the shell VND is
+cheaper on $19$ to $20$ of the $20$ instances in every family. The two chorded
+paths provide a third case: they keep a path-like layout but add long-range chords.
+Ball-ArgMin uses 1.49 and 1.66 times as many calls as the shell rule on these paths.
+
+\subsubsection{Both Conditions Are Necessary}
+\label{sec:bothnec}
+Across the seven families and two controls, Ball-ArgMin's advantage disappears when
+either corridor structure or deception is removed. Appendix~\ref{sec:ablation} also
+shows that the advantage depends on the continuous schedule $\mathcal{S}_{\mathrm{cont}}$.
+
+The two conditions are not sufficient by themselves. On the three barrier paths, the
+search follows a single route and encounters deception, yet Ball-ArgMin uses 98 calls
+compared with 78 for textbook shell VND. We do not use the chorded paths to test this
+claim: their long-range edges create multiple shortest routes, outside the conditions
+considered here. In these instances, a
+single widening clears the plateau, so no repeated-ascent penalty from
+Corollary~\ref{cor:penalty} applies. Geometry effects of 0.85--0.90 are observed only on
+these rows, where the ball is cheaper; Appendix~\ref{sec:ablation} discusses a confound
+in this comparison. The results suggest that corridor structure alone is not enough:
+escape must also be repeated over a nontrivial distance. Section~\ref{sec:oos} tests this
+condition with a second generator.
+
+\subsubsection{Memoised Objective}
+\label{sec:memo}
+Table~\ref{tab:cache} compares the four rules when repeat inspections are free: each
+distinct vertex incurs one call. With this memoised cost, ball and shell geometry have
+the same cost to three decimal places on every family. The interior reads counted in
+Proposition~\ref{prop:ball} are free when cached. The schedule effect changes from 1.94
+to 0.93, reversing which schedule is cheaper. Counting adjacency operations instead
+also leaves the geometry effect small (1.022). Thus, the geometry result depends on
+the cost of evaluating the objective, not only on graph structure. With independent
+measurement noise, each read is a new observation and cannot be cached; as
+Proposition~\ref{prop:sampling} shows, repeated ball reads then reduce variance.
+
+\begin{table}[!htbp]\centering
+\caption{The two geometric decisions under two cost models. \emph{calls} charges one
+objective call per vertex inspected, repeats included, which is the model used
+throughout this paper. \emph{cached} charges one call per distinct vertex evaluated,
+which is what an implementation that memoises $f$ pays. Each entry is a geometric
+mean over the six families on which all four rules solve. The geometry decision
+disappears under memoisation.}
+\label{tab:cache}\small
+\begin{tabular}{lrrr}
+\toprule
+cost model & geometry & schedule & interaction \\ \midrule
+calls, repeats included & 0.963 & \textbf{1.942} & 0.564 \\
+cached, distinct vertices & \textbf{1.000} & 0.928 & 0.729 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Decomposition of Objective Calls}
+\label{sec:accounting}
+The identities in Appendix~\ref{app:ascent} count neighbourhood reads and nothing
+else. A full
+run also reads the current vertex once per iteration in the stopping test, and its neighbours
+once per iteration in the one-hop target test. The evaluator charges all three, so a measured
+ratio and a predicted one count different things.
+
+Every objective call falls into one of three places, and Table~\ref{tab:accounting} has a
+column for each. A neighbourhood call, written \emph{nbhd}, reads a vertex of the
+neighbourhood $V_m$ the rule has just built. These are the calls the identities count. A
+\emph{stop} call reads the current vertex $x_m$ in the stopping test at the start of the
+iteration. A \emph{hop} call reads one neighbour of the current vertex in the one-hop target
+test. The last column, \emph{nbhd share}, is the neighbourhood calls as a fraction of all
+the calls the rule makes.
+
+\begin{table}[!htbp]\centering
+\caption{What each rule spends its objective calls on. \emph{nbhd} is the quantity
+Lemma~\ref{lem:shell} and Proposition~\ref{prop:ball} model, and \emph{stop} and
+\emph{hop} are both linear in the number of iterations. The three columns account for
+every call except one final confirmation read of the current vertex. It is charged once
+per run, and only where the one-hop test did not already report success. Hence
+\emph{nbhd}${}+{}$\emph{stop}${}+{}$\emph{hop} equals \emph{calls} or
+\emph{calls}${}-1$ on every row.}
+\label{tab:accounting}\small
+\begin{tabular}{llrrrrr}
+\toprule
+Instance & rule & calls & nbhd & stop & hop & nbhd share \\ \midrule
+Trap chain $k{=}32$ & ball, integer & 731 & 506 & 68 & 156 & 69\% \\
+Trap chain $k{=}32$ & Ball-ArgMin & 384 & 303 & 21 & 59 & 79\% \\
+Trap chain $k{=}32$ & shell, integer & 719 & 326 & 100 & 292 & 45\% \\
+Trap chain $k{=}32$ & shell, continuous & 123 & 70 & 14 & 38 & 57\% \\
+Chorded path $N{=}400$ & ball, integer & 151 & 73 & 24 & 54 & 48\% \\
+Chorded path $N{=}400$ & Ball-ArgMin & 82 & 68 & 5 & 8 & 83\% \\
+Lattice $d{=}3$, $L{=}8$ & ball, integer & 5\,593 & 5\,498 & 20 & 74 & 98\% \\
+Lattice $d{=}3$, $L{=}8$ & shell, integer & 621 & 526 & 20 & 74 & 85\% \\ \bottomrule
+\end{tabular}
+\end{table}
+
+The modelled quantity makes up between $45\%$ and $98\%$ of what a rule spends. The share
+rises with the size of one neighbourhood relative to the iteration count, from $45\%$ for the
+shell-integer rule on a corridor to $98\%$ for the ball-integer rule on a lattice. This
+explains the direction of the error on the trap chain at $k=32$, where
+Corollary~\ref{cor:penalty} predicts $1.91$ and $1.02$ is measured. The two rules run $68$ and
+$100$ iterations, so the shell rule pays about $1.5$ times the unmodelled per-iteration
+overhead. On the modelled calls alone the ratio is $506/326=1.55$, between the two. On the
+lattice at $L=8$ one neighbourhood is large and the iteration count is small. The overhead is
+negligible there, and the modelled $5\,498/526=10.5$ is close to the measured $9.01$.
+
+The overhead grows with the iteration count, and the schedules differ mainly in that count.
+The ball rule runs $68$ iterations under $\mathcal{S}_{\mathrm{int}}$ against $21$ under
+$\mathcal{S}_{\mathrm{cont}}$. Of the $347$ calls the schedule saves on that row, $203$ are
+neighbourhood calls and $144$ are overhead, so a model that counts only neighbourhood calls
+would understate the schedule effect. The \emph{hop} column exceeds \emph{stop} by $1.6$ to
+$3.7$ times on every row, because the one-hop test reads every neighbour of the current
+vertex. Every method pays this charge, so the shell-integer rule, which runs the most
+iterations, spends the smallest share of its calls on neighbourhood reads.
+
+\subsubsection{Adjacency Cost and Locality}
+\label{sec:adjacency}
+Building $B(x,w)$ or $S(x,w)$ by breadth-first search touches every edge with both endpoints
+in the explored region twice and every edge with one endpoint there once. One iteration
+therefore costs $\Theta\bigl(\mathrm{vol}_G(B(x,w))\bigr)$ adjacency operations, where
+$\mathrm{vol}_G(U)=\sum_{v\in U}\deg(v)$, and $|B(x,w)|$ or $|S(x,w)|+1$ objective reads on
+the neighbourhood. These counts depend on the degree distribution and the width, and they
+are capped by $|\mathcal{V}|$. On the families of Table~\ref{tab:nonchain} the cap binds at
+small width. Table~\ref{tab:volumes} records $|B(x,8)|=400=|\mathcal{V}|$ on the random
+near-regular family, where one iteration reads the entire instance. Locality is a property
+of the graph and not of the rule.
+
+\section{Limitations}
+\label{sec:limits}
+\begin{enumerate}
+\item \textbf{Size and source of the margin.} On the five corridor rows, textbook shell
+VND uses 1.07--1.09 times as many calls as Ball-ArgMin. This advantage comes from the
+horizon rule: without it, the geometric-mean ratio is 0.995. Where the shell-continuous
+cell solves, Ball-ArgMin uses 1.70 times as many calls on average across the seven rows.
+Ball-ArgMin's advantage over that cell is that it solves additional rows where the cell
+fails. We did not test textbook shell VND with a wider starting width. We also fixed every
+continuous-schedule constant at one value and set the horizon threshold to 0.5. Searching
+the constants changes the trap-chain ratio from 1.08 to 1.44 and reverses results on the
+barrier paths, chorded paths, and lattices (Appendix~\ref{sec:tuning}). Thus, which graph
+families favour the method depends on the chosen constants.
+
+\item \textbf{Scope of the evidence.} The synthetic evaluation uses two generators: the
+trap chain and the spur chain. Both have corridor structure, repeated escapes, and pockets
+behind gates. The controls that test these conditions change more than one feature, so they
+support the conditions jointly rather than isolating each one. The electrical evaluation
+uses five transmission snapshots and three published distribution models, not field
+measurements. Ball-ArgMin is cheapest on fewer than 4\% of the buses where both rules
+succeed. On Oberrhein it also fails at buses where textbook shell VND succeeds; we have not
+identified the cause. The condition in Eq.~\eqref{eq:iota} can be assessed only after
+running both rules, so it explains observed costs but does not predict them.
+
+\item \textbf{Cost model.} We count one objective call per inspection. With memoisation,
+neighbourhood geometry does not affect the call count (Table~\ref{tab:cache}). The power
+network voltages are stored values, so the reported call savings do not imply lower
+measurement cost for these networks. Objective calls are not wall-clock time, and we do
+not report timings.
+
+\item \textbf{Noisy evaluation.} The noisy study uses one topology. The comparison in
+Table~\ref{tab:noisebase} covers one size and two noise levels. Its stochastic baselines
+are confidence-bound racing descent and confidence-based ranking; we did not tune or
+report simulated annealing.
+\end{enumerate}
+
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+Neighbourhood shape and width schedule should be considered together. Our results
+show that Ball-ArgMin can reduce evaluation cost on corridors with repeated escapes.
+It combines geodesic-ball neighbourhoods, multiplicative width growth, a composite
+potential, and predictive widening. On the tested synthetic chains, textbook shell
+VND uses 1.07--1.09 times as many calls. Removing either the corridor structure or
+the deceptive minima removes this advantage. On the power networks, Ball-ArgMin is
+cheaper at some starting buses but more expensive or unsuccessful at others. Under
+noise, it reaches the target in 65--73\% of runs, compared with about 50\% for
+textbook shell VND at similar cost. Repeated reads of the ball's interior appear to
+support this reliability.
+
+The noisy results are preliminary: they cover one topology, two instance sizes, and
+three noise levels. The schedule trade-off also changes under noise. The integer
+schedule is more reliable at moderate noise, while the multiplicative schedule uses
+fewer calls per returned target. Future work should test more noise levels and escape
+distances, and compare with additional methods designed for stochastic objectives.
+
+The graph families we tested are also limited. The electrical tests use published
+models, and only one is a tree-like feeder with long branches. River networks, rail
+branches, road and navigation graphs, and field-measured networks remain to be
+tested. We also keep the composite potential and widening rule fixed in the main
+comparisons; Appendix~\ref{app:ablate} alone examines their contribution relative
+to textbook VND.
+
+\appendix
+ 
+\section{Implementations}
+\label{app:impl}
+All implementations use $\epsilon=10^{-3}$, break ties by choosing
+the lower vertex index, and share the same counting evaluator. The four factorial
+cells use $\alpha=1$, $\lambda=2$, $\mu=2$, $\theta=0.5$, $w_{\min}=1$, and
+$w_{\max}=32$. The continuous cells also use $\sigma_0=2$, $\sigma_{\min}=0.8$,
+$\beta=0.85$, growth factor $1.4$, and width map $w=\lceil 2.2\sigma\rceil+2t$.
+Textbook shell VND uses $w_{\min}=1$ and $w_{\max}=32$.
+ 
+\paragraph{Provenance of the schedule constants.} We fixed the six constants
+$\sigma_0$, $\sigma_{\min}$, $\beta$, the growth factor, the width coefficient $2.2$,
+and the horizon rank cap $j_{\max}=7$ before the main experiments. We did not tune
+them on the main results. Appendix~\ref{sec:tuning} explores the first five, and
+Appendix~\ref{app:sweeps} explores the rank cap; neither search selects or replaces
+the settings used in the main experiments. We do not claim these values are optimal
+or adopted from another method. Trust-region and pattern-search methods motivate the
+multiplicative update pattern \citep{torczon1997pattern,audet2006mads}; the specific
+values are ours and are reported for reproducibility. Thus, the results measure one
+point in a six-dimensional parameter space, as noted in Section~\ref{sec:limits}.
+
+The width coefficient is underdetermined: any value from 2.01 to 2.50 gives the same
+starting width of 5 and minimum width of 2. The width cap is also not tight on the
+chain families; every larger cap we tested reduced the cost.
+
+Both neighbourhoods include the current vertex $x$, so the selected vertex $x'$ always
+exists and $x\gets x'$ is well defined. The method treats an iteration as stagnant if
+$x'=x$ or the horizon rule fires; in either case, it increases the width. If the
+clamped width exceeds the distance to every reachable vertex, the shell contains no
+new vertices. The method then widens without moving and pays only for the current
+vertex's evaluation.
+ 
+The schedule tracks the requested width $w_m$, while the neighbourhood uses the
+clamped width $\tilde{w}_m=\min(w_m,w_{\max})$. The clamp does not change the schedule
+state: $\sigma$ and $t$ continue to update from $w_m$. Once $w_m$ exceeds the cap, the
+neighbourhood stays at $w_{\max}$; the run fails at the next stagnant iteration. This
+case occurs only under $\mathcal{S}_{\mathrm{cont}}$, since $\mathcal{S}_{\mathrm{int}}$
+reaches $w_{\max}$ exactly.
+ 
+\paragraph{Width cap.} Clamping the width cap, as Algorithm~\ref{alg:all} states, reproduces every count in this paper. Refusing instead turns Ball-ArgMin on the three-dimensional lattice at $L=12$ from $5\,830$ calls into a failure.
+
+\paragraph{Textbook shell VND.} $\mathcal{N}_w=S(x,w)$ without the current vertex; move
+to the best strictly $f$-improving vertex if one exists, otherwise widen; reset to
+$w_{\min}$ on improvement; no composite potential and no horizon rule; fail at
+$w_{\max}$.
+ 
+\paragraph{Tabu Search.} Best non-tabu neighbour, uphill if necessary; recency
+list of length $\ell$; aspiration on reaching the target. Long-term memory scores
+$v$ as $f(v)+\omega\cdot\mathrm{freq}(v)\cdot\Lambda$ with $\Lambda$ the objective
+range over the source's neighbourhood, so $\omega$ is dimensionless and
+$\omega=0$ recovers the recency-only baseline. Counters read no objective values.
+We report $\omega=1$.
+ 
+\paragraph{Variable neighbourhood search.} Descend, shake to a uniformly random
+vertex at distance exactly $w$, descend, accept on strict improvement and reset
+$w$, else widen. Sphere enumeration reads adjacency only. Twenty seeds, reported
+as the mean.
+ 
+\paragraph{Racing descent} (noisy objective evaluator only). The incumbent and its
+neighbours are arms. Each is read once, then reads go to whichever of the two arms
+with the lowest lower confidence bounds has been read less often, where the bounds
+are $\hat f(a)\mp c\eta/\sqrt{n(a)}$ with $n(a)$ the number of reads of $a$. The
+allocation stops when the leading arm's upper bound falls below the second's lower
+bound, or after $\text{maxpull}$ reads per arm. The rule then moves to the non-tabu
+neighbour of least running mean, uphill if necessary, with a recency list of length
+$\ell$. We report $c=1$, $\text{maxpull}=6$ and $\ell=8$.
+
+\paragraph{Confidence ranking} (noisy objective evaluator only), after \citet{halim2026confidence}. The incumbent and its neighbours are the
+candidates. Each is read $n_0$ times, then every ordered pair is compared by
+$(\hat f(b)-\hat f(a))/\sqrt{s^2(a)/n(a)+s^2(b)/n(b)}>z$, which counts as $a$ ranking
+below $b$. Candidates are ranked by significant wins less losses, and a further read
+goes to the least-read candidate that no top-ranked candidate significantly beats,
+subject to a per-candidate cap of $\lceil \kappa\, s(a)/\eta\rceil$ reads. The
+allocation stops when one candidate stands alone or every tied candidate has reached
+its cap. The rule then moves to the non-tabu neighbour of least running mean, uphill
+if necessary, with a recency list of length $\ell$. We report $n_0=2$, $z=1.64$,
+$\kappa=3$ and $\ell=8$, the cheapest of four settings tried at equal reliability.
+
+\paragraph{Omitted refinements.} Reactive list length and candidate-list
+strategies for Tabu; pipe, cyclic and mixed orderings for the neighbourhood
+sequence \citep{duarte2018vnd}. These are not evaluated here.
+ 
+\section{Ascent Cost under Width Reset}
+\label{app:ascent}
+Escaping a deceptive minimum costs more the further away the escape is and the more often the neighbourhood is read again as it widens. A ball rule re-reads its interior at every width, while a shell rule reads only the boundary. We measure this cost for a single escape of distance \(r\) under the integer width-reset schedule \(\mathcal{S}_{\mathrm{int}}\). The continuous schedule skips intermediate widths, so it is not covered. Let \(s_i(x)=|S(x,i)|\) denote the number of vertices exactly \(i\) hops from \(x\). Then \(s_0(x)=1\) and
+\[
+|B(x,r)|=\sum_{i=0}^{r}s_i(x).
+\]
+
+\begin{definition}[Ascent]
+\label{def:ascent}
+Fix a rule and a vertex $x$. Call a vertex \emph{acceptable} at $x$ if the rule would move
+to it from $x$, and let $r = r(x)$ be the smallest width at which the rule's neighbourhood
+contains an acceptable vertex. An \emph{ascent at $x$} is the series of neighbourhood
+evaluations the rule makes at $x$ when its width starts at $1$ and goes up by one until an
+acceptable vertex appears. Its \emph{cost} is the number of objective reads on those
+neighbourhoods, counting repeats and counting the current vertex once at each width where
+it is read.
+\end{definition}
+
+Acceptability depends on the rule, so $r(x)$ does too. The results below therefore compare
+two rules only at a vertex where both have the same $r$. That holds on the trap chain,
+where the topology and not the acceptance test forces the escape.
+
+Now suppose the deceptive minima form a chain of $k$ cells, each needing an escape of
+geodesic distance $r$. A rule that resets its width after every accepted move makes at most
+one ascent per cell, so the neighbourhood cost of the escapes is at most $k$ times the
+cost of one ascent.
+
+\begin{lemma}[Shell ascent telescopes]
+\label{lem:shell}
+A rule whose neighbourhood at width $j$ is $S(x,j)\cup\{x\}$, advancing from
+$j=1$, performs an ascent at cost
+\[
+r \;+\; \sum_{j=1}^{r} s_j(x) \;=\; |B(x,r)| - 1 + r .
+\]
+\end{lemma}
+
+\begin{proposition}[Ball ascent re-reads]
+\label{prop:ball}
+A rule whose neighbourhood at width $j$ is the ball $B(x,j)$, advancing from
+$j=1$, performs an ascent at cost
+\[
+\sum_{j=1}^{r} |B(x,j)| \;=\; r\,s_0(x) \;+\; \sum_{i=1}^{r} (r-i+1)\,s_i(x),
+\]
+so the shell at distance $i \ge 1$ is read $r-i+1$ times and the current vertex $r$
+times.
+\end{proposition}
+
+\begin{corollary}[The reset penalty]
+\label{cor:penalty}
+Let $\Phi(x,r) = \sum_{j=1}^{r}|B(x,j)| \big/ |B(x,r)|$ be the cost of a resetting
+ball ascent relative to one evaluation at the width that succeeds, and write
+$C_r = \sum_{j=1}^{r}|B(x,j)|$. Then $\Phi(x,r) \ge 1$ for $r\ge1$, with equality
+exactly at $r=1$, and
+\begin{equation}
+\begin{aligned}
+\Phi(x,r+1) &\ge \Phi(x,r)\\
+&\Longleftrightarrow\quad
+s_{r+1}(x)\,C_r \;\le\; |B(x,r)|\cdot|B(x,r+1)|,
+\end{aligned}
+\label{eq:phimono}
+\end{equation}
+for which $s_{r+1}(x) \le |B(x,r+1)|/r$ is sufficient. On the infinite path, where
+$s_0=1$ and $s_i=2$ for $i\ge1$, that condition holds at every $r$ and
+\[
+\begin{aligned}
+C_r &= (r+1)^2 - 1, & |B(x,r)| &= 2r+1,\\
+\Phi(x,r) &= \frac{(r+1)^2-1}{2r+1} = \Theta(r).
+\end{aligned}
+\]
+The ratio of a ball ascent to a shell ascent at the same $x$ and $r$ is
+$C_r \big/ \bigl(|B(x,r)|-1+r\bigr)$.
+\end{corollary}
+
+These identities apply to the integer schedule, which resets the width to one and
+then increases it by one. They do not directly describe the continuous schedule;
+Appendix~\ref{sec:ablation} measures its costs instead.
+
+
+These identities describe one escape of known distance $r$ under
+$\mathcal{S}_{\mathrm{int}}$. They do not cover the continuous schedule, total
+run cost (Section~\ref{sec:accounting} and Appendix~\ref{sec:ablation}), or the
+results on non-corridor graphs (Section~\ref{sec:nonchain}). The proofs, a note on
+when $\Phi$ is monotone, and a worked trap-chain example follow.
+
+
+
+\paragraph{Proof of Lemma~\ref{lem:shell}.}
+\begin{proof}
+The shells $S(x,1),\dots,S(x,r)$ partition $B(x,r)\setminus\{x\}$, since every
+vertex within distance $r$ of $x$ lies at exactly one distance from it. Summing
+their sizes gives $|B(x,r)| - s_0(x) = |B(x,r)|-1$, and the current vertex is read once
+at each of the $r$ widths.
+\end{proof}
+
+The shells are disjoint only around a single centre. Successive escape balls on the trap
+chain overlap, and the lemma says nothing about that case.
+
+\paragraph{Proof of Proposition~\ref{prop:ball}.}
+\begin{proof}
+Expand each ball into shells and exchange the order of summation:
+\[
+\begin{aligned}
+\sum_{j=1}^{r}|B(x,j)|
+&= \sum_{j=1}^{r}\sum_{i=0}^{j} s_i(x)\\
+&= \sum_{i=0}^{r} s_i(x)\,\bigl|\{\,j : 1 \le j \le r,\; j \ge i \,\}\bigr|,
+\end{aligned}
+\]
+and the inner cardinality is $r$ when $i=0$ and $r-i+1$ when $i \ge 1$.
+\end{proof}
+
+\paragraph{Proof of Corollary~\ref{cor:penalty}.}
+\begin{proof}
+$\Phi \ge 1$ because $C_r$ contains the term $|B(x,r)|$ and the rest are positive;
+at $r=1$ it is the only term, and for $r \ge 2$ the sum is strictly larger.
+For the criterion, $\Phi(x,r+1)-\Phi(x,r) = 1 - C_r\bigl(|B(x,r)|^{-1} -
+|B(x,r+1)|^{-1}\bigr) = 1 - C_r\,s_{r+1}/\bigl(|B(x,r)|\,|B(x,r+1)|\bigr)$, whose
+sign is that of $|B(x,r)|\,|B(x,r+1)| - s_{r+1}C_r$. Since $|B(x,j)| \le
+|B(x,r)|$ for $j \le r$ we have $C_r \le r\,|B(x,r)|$, so
+$s_{r+1} \le |B(x,r+1)|/r$ forces $s_{r+1}C_r \le |B(x,r)|\,|B(x,r+1)|$. On the
+infinite path $s_{r+1}=2$ and $|B(x,r+1)|=2r+3 \ge 2r$, so the condition holds for
+all $r\ge1$. The final ratio is Proposition~\ref{prop:ball} over
+Lemma~\ref{lem:shell}.
+\end{proof}
+
+\begin{remark}[$\Phi$ is not monotone in general]
+\label{rem:nonmono}
+Eq.~\eqref{eq:phimono} can fail. Take the broom obtained from a path
+$x,v_1,v_2,v_3$ by attaching five pendant vertices to $v_3$, so that
+$(s_0,\dots,s_4)=(1,1,1,1,5)$ and $|B(x,\cdot)|=(1,2,3,4,9)$: then
+$\Phi(x,3)=9/4=2.25$ while $\Phi(x,4)=18/9=2.0$. A shell that is large next to the ball it
+encloses dilutes the re-read penalty, because the vertices read once outnumber those read
+repeatedly. The sufficient condition of
+Corollary~\ref{cor:penalty} is therefore not necessary, and it fails at some radii on the
+lattices and on both non-chain families of Table~\ref{tab:volumes}; the exact
+criterion~\eqref{eq:phimono} nevertheless holds at every radius reached on every
+graph considered here, so $\Phi$ is increasing throughout
+Section~\ref{sec:results}. This is a property of these families and not of the
+identity.
+\end{remark}
+
+\paragraph{Instantiation on the trap chain.}
+Corollary~\ref{cor:penalty} has to be applied at the vertex where an ascent begins, and on
+the trap chain that is not the start vertex. Greedy descent enters cell $i$ at $E_i$ and
+runs down the pocket to $P^3_i$, and from $P^3_i$ it needs an escape of distance $r=4$ to
+$E_{i+1}$. There the shell sizes are $(s_0,\dots,s_4)=(1,2,1,2,2)$ for every interior cell,
+since $E_i$ joins both its own gate and the previous cell's. Only the first cell, whose
+$E_0$ has degree two, gives $(1,2,1,1,1)$. So $|B(x,4)|=8$, $C_4=3+4+6+8=21$ and
+$\Phi=2.63$ on $31$ of the $32$ cells at $k=32$, and $3.00$ on the first. The predicted
+ball-to-shell ascent ratio is $C_4/(|B(x,4)|-1+r)=21/11=1.91$. Table~\ref{tab:volumes} is
+centred on the start vertex instead, where the same graph gives $|B(x,4)|=11$ and
+$\Phi=2.55$. It serves a different purpose, which Section~\ref{sec:accounting} describes.
+
+Against that prediction, Table~\ref{tab:factorial} measures a ball-integer to
+shell-integer ratio of $1.02$ at $k=32$. Counting only the modelled reads, the measured
+ratio is $506/326=1.55$ against the predicted $1.91$. Per cell, the model predicts $11$
+shell reads against $10.2$ measured, and $21$ ball reads against $15.8$ measured. The
+ball's shortfall comes from ascents that the horizon rule of Section~\ref{sec:horizon}
+ends early.
+
+\section{Instance Generators}
+\label{app:gen}
+In every family the target carries $f=0$ exactly, assigned after the formulae
+below and overriding them, and is the unique vertex at or below
+$\epsilon$. All graphs are simple and undirected. Pseudorandom
+draws use a single \texttt{mt19937} seeded as stated, and a real in $[0,1)$ means
+one raw $32$-bit draw divided by $2^{32}$.
+ 
+\textbf{Spur chain} (Section~\ref{sec:oos}). With $p=L+4$ vertices per cell,
+$|\mathcal{V}|=pk+1$; cell $i$ has backbone $b_i=pi$, gate $g_i=pi+1$, spur
+$s_{i,j}=pi+1+j$ for $j=1,\dots,L$, and terminal pair $P_i=pi+L+2$,
+$Q_i=pi+L+3$, with edges $b_ig_i$, $b_is_{i,1}$, $s_{i,j}s_{i,j+1}$ for
+$j<L$, $s_{i,L}P_i$, $s_{i,L}Q_i$ and $P_iQ_i$; $g_i$ joins $b_{i+1}$, or the
+target $pk$ when $i=k-1$. The triangle $s_{i,L}P_iQ_i$ is what keeps every vertex
+above threshold at degree two or more. Start $b_0$, target $pk$.
+\emph{Regular:} $f(b_i)=4(k-i)+3$, $f(s_{i,j})=f(b_i)-0.4j$,
+$f(Q_i)=f(b_i)-0.4L-0.4$, $f(P_i)=f(b_i)-0.4L-0.5$ and $f(g_i)=f(b_i)+h$ with
+$h=25$. Greedy from $b_i$ descends the spur to $P_i$ and stalls there; the nearest
+strictly lower vertex is $b_{i+1}$, at distance $r=L+3$, and the shell sequence at
+$P_i$ is $(1,2,1,\dots,1,2,2)$ with $r-3$ interior ones.
+\emph{Randomised:} backbone values accumulate backward exactly as the trap chain's
+entries do, $f(b_{k-1})=3+3u_1$ and $f(b_i)=f(b_{i+1})+3+3u_2$; within cell $i$,
+with $\Delta=f(b_i)-f(b_{i+1})$, the spur descends by successive increments
+$(0.10+0.05u)\Delta$ with a fresh $u$ per step, $Q_i$ and $P_i$ sit a further
+$0.04\Delta$ and $0.05\Delta$ below the deepest spur vertex, and
+$f(g_i)=f(b_i)+10+50u$. Seeds $2234$--$2253$ give the twenty randomised instances.
+ 
+\textbf{Trap chain.} $|\mathcal{V}|=5k+1$; for $i=0,\dots,k-1$ cell $i$ has entry
+$E_i=5i$, pocket $P^1_i,P^2_i,P^3_i=5i+1,5i+2,5i+3$ and gate $G_i=5i+4$, with
+edges $E_iP^1_i$, $P^1_iP^2_i$, $P^2_iP^3_i$, $P^3_iP^1_i$ and $E_iG_i$, and $G_i$
+joined to $E_{i+1}$, or to the target $5k$ when $i=k-1$. The edge $P^3_iP^1_i$
+closes the pocket into a triangle, which is what makes $s_1(P^3_i)=2$ and
+$s_2(P^3_i)=1$ in Appendix~\ref{app:ascent}. Start $E_0$, target $5k$.
+\emph{Regular:} $f(E_i)=4(k-i)+3$ and $f(P^j_i)=f(E_i)-j$, so the pocket descends
+away from the target, and $f(G_i)=f(E_i)+h$ with $h=25$.
+\emph{Randomised:} entry values accumulate backward from the target,
+$f(E_{k-1})=3+3u_1$ and $f(E_i)=f(E_{i+1})+3+3u_2$ with $u_1,u_2$ fresh reals in
+$[0,1)$, so successive entries differ by a real gap in $[3,6)$. Within cell $i$,
+with $\Delta=f(E_i)-f(E_{i+1})$ (and $\Delta=f(E_{k-1})$ for the last cell),
+$f(P^1_i)=f(E_i)-p_1$ with $p_1=(0.15+0.10u_3)\Delta$, and $p_2=p_1+0.15\Delta$,
+$p_3=p_2+0.15\Delta$, so the deepest pocket vertex lies $0.45$ to $0.55$ of
+$\Delta$ below its entry; $f(G_i)=f(E_i)+10+50u_4$. Draws are consumed in the
+order written, cell by cell. The twenty instances use seeds $1234$ to $1253$, and
+the selection and held-out halves of Table~\ref{tab:theta} are the first and last
+ten of those. \emph{Deception removed} (Table~\ref{tab:control}): same edges,
+$f(G_i)=f(E_i)-2$, and $f(P^j_i)=f(E_i)+4+j$, a fixed rise of $5$, $6$ and $7$.
+ 
+\textbf{Chorded path.} Path $0,\dots,N-1$ with $f(i)=N-1-i$ and four chords
+joining $a$--$b$, $b$--$c$, $c$--$d$ and $d$--$(N-1)$, where
+$(a,b,c,d)=(\lfloor 0.05N\rfloor,\lfloor 0.30N\rfloor,\lfloor 0.65N\rfloor,
+\lfloor 0.95N\rfloor)$. The three interior junctions $b$, $c$ and $d$ are raised
+by $8$ over the path formula; $a$ is not. Start $0$, target $N-1$;
+$N\in\{400,1600\}$.
+ 
+\textbf{Barrier path.} Path $0,\dots,N-1$. For $i\le t$, $f(i)=(t-i)+1$, so greedy
+descends into a trap at $t$; for $t<i\le t+w$, $f(i)=h$; beyond that
+$f(i)=0.9(N-1-i)/(N-1-t-w)$, which is below $1$ everywhere and so below the trap.
+Start $0$, target $N-1$. The three instances use $(N,t,w,h)=(40,15,1,5)$,
+$(40,15,2,20)$, $(40,15,4,1000)$: width and height vary together and no claim here
+separates them.
+ 
+\textbf{Lattice.} $L^d$ grid with nearest-neighbour edges and no wrap-around,
+indexed so that coordinate $0$ varies fastest. $f$ is the $\ell_1$ distance to the
+far corner plus two; then the far corner is set to $0$, the start corner to $0.5$
+and the vertex two steps from the start along coordinate $0$ to $0.4$. Start the
+origin corner, target the far corner. Greedy descent stalls at the start corner
+itself, whose neighbours all sit at $\ell_1+2$; the $0.4$ vertex is the nearest
+vertex below the start and lies two hops away, so the smallest width that moves
+the current vertex is $2$, and beyond it the only vertex anywhere below $0.4$ is the
+target. These instances therefore force a rule to grow its neighbourhood until
+it reaches the far corner --- $\ell_1$ distance $38$, $19$ and $31$ for
+$(d,L)=(2,20)$, $(3,8)$ and $(3,12)$ --- which is why they are the rows that move
+with the cap in Table~\ref{tab:cap}, and why the shell VND's $521$ and $1\,737$
+calls on graphs of $512$ and $1\,728$ vertices are close to one read per vertex.
+ 
+\textbf{Random near-regular.} \texttt{mt19937}$(\text{seed})$; a Fisher--Yates
+shuffle of $0,\dots,N-1$ gives $\pi$; edges $\pi_i\pi_{(i+1)\bmod N}$ form a
+Hamiltonian cycle, fixing connectivity and minimum degree two. Then
+$\lfloor(\delta-2)N/2\rfloor$ chords are added, each a pair of independent draws
+$\texttt{gen()}\bmod N$, rejecting self-loops and duplicates, with at most
+$40\times$ that many attempts. Target $\pi_0$; $f(v)=2\,d(v,\text{target})$ by
+breadth-first distance; start the last vertex dequeued by that search, which is at
+maximum distance. $(N,\delta,n_p)$ are $(400,4,24)$, $(400,6,24)$ and
+$(1600,4,96)$.
+ 
+\textbf{Proximity.} \texttt{mt19937}$(\text{seed})$; $N=400$ points drawn in
+$[0,1)^{\dim}$, one real per coordinate in coordinate order, $\dim\in\{2,4\}$.
+Each point is joined to its $\kappa=8$ nearest others by squared Euclidean
+distance, ties to the lower index, and the directed relation is symmetrised by
+union. Target the point of smallest norm, ties to the lower index;
+$f(v)=10\lVert X_v-X_{\text{target}}\rVert$; start the vertex of largest $f$, ties
+to the lower index. $n_p=24$.
+ 
+\textbf{Planting deception.} For $h=0$: candidates are all $v$ other than start
+and target with $f(v)>1$, Fisher--Yates shuffled; taking them in order, let
+$\ell_v$ be the least $f$ over $v$'s neighbours, skip $v$ if $\ell_v\le0.5$, else
+set $f(v)=0.65\ell_v$ and skip if that is $\le0.2$; stop after $n_p$ placements.
+For $h>0$: with $d$ the breadth-first distance to the target, junctions are the
+$v\neq\text{target}$ with $d(v)>2$ and $\deg(v)\ge3$, Fisher--Yates shuffled;
+taking them in order, a junction $j$ not yet used selects the unused neighbour $b$
+of least $d$, requiring $d(b)<d(j)$, and needs at least two further unused
+neighbours $u\neq b$ with $d(u)\ge d(j)$; then $f(b)=f(j)+h$ and the first two
+such $u$ take $0.70f(j)$ and $0.49f(j)$, stopping if either falls to $0.25$ or
+below; $j$, $b$ and the two pocket vertices are marked used. No vertices are
+added, so $|\mathcal{V}|$ is unchanged.
+ 
+\textbf{Instance selection} (last two families only). Seeds run from $5000$
+upward; an instance is kept if no vertex above $\epsilon$ has
+degree one, the target is reachable from the start, the target is the unique
+vertex at or below $\epsilon$, and greedy descent stalls. The
+first twenty kept seeds are the family.
+ 
+\section{Sweeps and Volumes}
+\label{app:sweeps}
+ 
+\begin{table}[!htbp]\centering
+\caption{The horizon threshold on the randomised trap chains, twenty instances
+split into a selection half (seeds $1234$--$1243$) and a held-out half
+($1244$--$1253$), at $R_{\max}=32$ throughout. The last column counts rows of
+Table~\ref{tab:horizon} --- instances outside this family --- that the setting
+fails. A selection rule of the form ``cheapest $\theta$ solving the selection half
+entire'' is not identifying here: it never binds and reduces to the largest value
+swept. The sweep is reported as a sensitivity study of the operating point, not as
+evidence that $\theta=0.5$ is optimal; by the median criterion on this family it is
+not.}
+\label{tab:theta}\small
+\begin{tabular}{lrrrrr}
+\toprule
+ & \multicolumn{2}{c}{selection half} & \multicolumn{2}{c}{held-out half} & fails \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+$\theta$ & solved & median & solved & median & elsewhere \\ \midrule
+$0$ (disabled) & 10/10 & 410 & 10/10 & 410 & 0 \\
+$0.1$ & 10/10 & 403 & 10/10 & 403 & 1 \\
+$0.2$ & 10/10 & 405 & 10/10 & 407 & 1 \\
+$0.3$ & 10/10 & 409 & 10/10 & 424 & 1 \\
+$\mathbf{0.5}$ \emph{(used throughout)} & \textbf{10/10} & \textbf{388} & \textbf{10/10} & \textbf{394} & \textbf{1} \\
+$0.8$ & 10/10 & 364 & 10/10 & 365 & 1 \\
+$1.0$ & 10/10 & 364 & 10/10 & 348 & 1 \\
+$3.0$ & 10/10 & 329 & 10/10 & 329 & 3 \\ \bottomrule
+\end{tabular}
+\end{table}
+ 
+ The binding constraint lies outside the family and is not detected by the
+split: at $\theta=3$ the rule fails both long trap chains, and at every $\theta>0$
+it fails the two-dimensional lattice. Two settings, $0.8$ and $1.0$, are cheaper
+than the one adopted on both halves at the same failure count, which
+Section~\ref{sec:limits} records.
+ 
+\subsection{Effect and Cost of the Horizon Rule}
+\label{sec:horizonresult}
+ 
+\begin{table}[!htbp]\centering
+\caption{Iterations declared stagnant by the horizon rule, as a fraction of all
+iterations, at $\theta=0.5$. The final column is the cost with the rule disabled
+($\theta=0$) over the cost with it enabled, so a value above $1$ means the rule
+saved calls. The rule is inert under shell geometry on the chorded and barrier
+paths and nearly inert under shell geometry on the lattices.}
+\label{tab:fires}\footnotesize
+\begin{tabular}{lrrrrrr}
+\toprule
+& \multicolumn{3}{c}{ball $B(x,w)$} & \multicolumn{3}{c}{shell $S(x,w)$} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Instance & \multicolumn{2}{c}{fire rate} & \multicolumn{2}{c}{} & \multicolumn{2}{c}{} \\
+ & $\mathcal{S}_{\mathrm{cont}}$ & $\mathcal{S}_{\mathrm{int}}$ & $\mathcal{S}_{\mathrm{cont}}$ & $\mathcal{S}_{\mathrm{int}}$ & \multicolumn{2}{c}{disabled/enabled} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+ & & & & & Ball-ArgMin & shell int. \\ \midrule
+Trap chain $k{=}8$               & 20\% & 32\% & 25\% & 26\% & 1.30 & 1.62 \\
+Trap chain $k{=}32$              & 25\% & 33\% & 31\% & 31\% & 1.07 & 1.73 \\
+Chorded path $N{=}400$           & 50\% & 0\%  & 0\%  & 0\%  & 1.01 & 1.00 \\
+Chorded path $N{=}1600$          & 3\%  & 0\%  & 0\%  & 0\%  & 1.11 & 1.00 \\
+Barrier path $h{=}5$, $w{=}1$    & 33\% & 10\% & 0\%  & 0\%  & 1.38 & 1.00 \\
+Barrier path $h{=}20$, $w{=}2$   & 33\% & 9\%  & 0\%  & 0\%  & 1.38 & 1.00 \\
+Barrier path $h{=}1000$, $w{=}4$ & 33\% & 18\% & 0\%  & 0\%  & 1.41 & 1.00 \\
+Lattice $d{=}3$, $L{=}8$         & 75\% & 90\% & ---  & 5\%  & 1.37 & 1.04 \\
+Lattice $d{=}3$, $L{=}12$        & 83\% & 94\% & ---  & 3\%  & 0.93 & 1.01 \\ \bottomrule
+\end{tabular}
+\end{table}
+ 
+\begin{table}[!htbp]\centering
+\caption{The Ball-ArgMin across the whole $\theta$ sweep, one column per
+threshold, $R_{\max}=32$ throughout. $\theta=0$ is the rule disabled. The final
+row is the median over the ten held-out randomised chains. Bold marks the setting
+used in the rest of the paper.}
+\label{tab:horizon}\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Instance & $0$ & $0.1$ & $0.2$ & $0.3$ & $\mathbf{0.5}$ & $0.8$ & $1.0$ & $3.0$ \\ \midrule
+Trap chain $k{=}8$ & 122 & 122 & 115 & 94 & \textbf{94} & 91 & 91 & 96 \\
+Trap chain $k{=}32$ & 410 & 410 & 403 & 384 & \textbf{384} & 381 & 381 & 329 \\
+Trap chain $k{=}128$ & 1\,562 & 1\,562 & 1\,555 & 1\,535 & \textbf{1\,535} & 1\,529 & 1\,529 & fails \\
+Trap chain $k{=}256$ & 3\,098 & 3\,098 & 3\,091 & 3\,062 & \textbf{3\,062} & 3\,072 & 3\,072 & fails \\
+Chorded path $N{=}400$ & 83 & 83 & 83 & 83 & \textbf{82} & 82 & 82 & 95 \\
+Chorded path $N{=}1600$ & 323 & 323 & 323 & 323 & \textbf{291} & 291 & 253 & 371 \\
+Barrier path $h{=}5$ & 135 & 123 & 123 & 116 & \textbf{98} & 98 & 98 & 93 \\
+Barrier path $h{=}20$ & 135 & 123 & 123 & 114 & \textbf{98} & 98 & 98 & 93 \\
+Barrier path $h{=}1000$ & 138 & 109 & 109 & 109 & \textbf{98} & 98 & 98 & 93 \\
+Lattice $d{=}2$, $L{=}20$ & fails & fails & fails & fails & \textbf{fails} & fails & fails & fails \\
+Lattice $d{=}3$, $L{=}8$ & 1\,788 & 1\,307 & 1\,307 & 1\,307 & \textbf{1\,307} & 1\,307 & 1\,307 & 1\,307 \\
+Lattice $d{=}3$, $L{=}12$ & 5\,441 & 5\,830 & 5\,830 & 5\,830 & \textbf{5\,830} & 5\,830 & 5\,830 & 5\,830 \\ \midrule
+Randomised, held-out median & 410 & 403 & 407 & 424 & \textbf{394} & 365 & 348 & 329 \\ \bottomrule
+\end{tabular}
+\end{table}
+ 
+At $\theta=0.5$ against the rule disabled, ten of the twelve instances improve,
+one gets worse and one fails at every threshold. It saves $1.30$ times on the
+shortest trap chain and $1.04$ times in median on the held-out randomised half,
+where it is cheaper on all ten instances individually. Against that it costs $7\%$
+on the three-dimensional lattice at $L=12$ --- $5\,830$ calls against $5\,441$ with
+the rule disabled. The two-dimensional lattice at $L=20$ fails at $R_{\max}=32$
+with the rule and without it, and that entry is the one reported as ``fails'' for
+the Ball-ArgMin in Table~\ref{tab:main}. The cap decides it and not the rule:
+Table~\ref{tab:cap} solves the instance at $R_{\max}=48$, where the rule spends
+$1\,627$ calls against $1\,548$ with it disabled, five per cent rather than
+feasibility. On a lattice, where the argmin is often nearly tied by symmetry rather
+than by deception, the prediction is wrong often. The effect has both signs and no aggregate ordering
+is established.
+ 
+\begin{table}[!htbp]\centering
+\caption{Ball and shell volumes from the start vertex, with $|\mathcal{V}|$ for
+scale. These bound the per-iteration cost of Section~\ref{sec:accounting}. On the
+random near-regular family the ball reaches the whole graph at $w=8$, so the ratio
+there records saturation rather than the relative expense of the two
+neighbourhoods.}
+\label{tab:volumes}\small
+\begin{tabular}{lrrrrr}
+\toprule
+Graph & $|\mathcal{V}|$ & $w$ & $|B(x,w)|$ & $|S(x,w)|$ & ratio \\ \midrule
+Trap chain $k{=}32$ & 161 & 2 & 6 & 3 & 2.00 \\
+Trap chain $k{=}32$ & 161 & 4 & 11 & 3 & 3.67 \\
+Trap chain $k{=}32$ & 161 & 8 & 21 & 3 & 7.00 \\
+Lattice $d{=}3$, $L{=}8$ & 512 & 4 & 35 & 15 & 2.33 \\
+Lattice $d{=}3$, $L{=}8$ & 512 & 8 & 162 & 42 & 3.86 \\
+Random $\delta{=}4$, $|\mathcal{V}|{=}400$ & 400 & 4 & 122 & 84 & 1.45 \\
+Random $\delta{=}4$, $|\mathcal{V}|{=}400$ & 400 & 6 & 386 & 99 & 3.90 \\
+Random $\delta{=}4$, $|\mathcal{V}|{=}400$ & 400 & 8 & 400 & 1 & 400.00 \\
+Proximity $8$-NN, $\mathbb{R}^2$ & 400 & 4 & 50 & 18 & 2.78 \\
+Proximity $8$-NN, $\mathbb{R}^2$ & 400 & 8 & 159 & 32 & 4.97 \\ \bottomrule
+\end{tabular}
+\end{table}
+ 
+\begin{table}[!htbp]\centering
+\caption{The width cap, swept for Ball-ArgMin at $\theta=0.5$ against the
+shell VND at its fixed $w_{\max}=32$. Two rows depend on where the cap is set and
+both are lattices, for the reason Appendix~\ref{app:gen} gives: those instances
+are solved by growing the neighbourhood until it contains the target.}
+\label{tab:cap}\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Instance & $w_{\max}{=}8$ & $16$ & $24$ & $\mathbf{32}$ & $48$ & $64$ & shell VND \\ \midrule
+Trap chain $k{=}32$ & 384 & 384 & 384 & \textbf{384} & 384 & 384 & 414 \\
+Randomised $k{=}32$, median & 394\,(12/20) & 388 & 388 & \textbf{388} & 388 & 388 & 414 \\
+Chorded path $N{=}400$ & fails & 82 & 82 & \textbf{82} & 82 & 82 & 55 \\
+Chorded path $N{=}1600$ & fails & 291 & 291 & \textbf{291} & 291 & 291 & 175 \\
+Barrier path $h{=}20$ & fails & 98 & 98 & \textbf{98} & 98 & 98 & 78 \\
+Lattice $d{=}2$, $L{=}20$ & fails & fails & fails & \textbf{fails} & 1\,627 & 1\,627 & fails \\
+Lattice $d{=}3$, $L{=}8$ & fails & 1\,307 & 1\,307 & \textbf{1\,307} & 1\,307 & 1\,307 & 521 \\
+Lattice $d{=}3$, $L{=}12$ & fails & fails & fails & \textbf{5\,830} & 5\,830 & 5\,830 & 1\,737 \\ \bottomrule
+\end{tabular}
+\end{table}
+ 
+
+\begin{table}[!htbp]\centering
+\caption{The horizon rank cap $j_{\max}$ of Eq.~\eqref{eq:rho}: objective calls under
+ball geometry and the continuous schedule at $\theta=0.5$, every other constant held.
+The column $j_{\max}=7$ is the setting used throughout, ``none'' removes the cap so
+that $j=|V_m|-1$, and ``cap'' marks a run that reached its width cap without returning
+the target.}
+\label{tab:jcap}\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+family & 3 & 4 & 5 & 7 & 10 & 16 & 32 & none \\ \midrule
+trap $k=8$           & 122 & 115 & 115 & 94 & 80 & 80 & 80 & 80 \\
+trap $k=32$          & 410 & 403 & 403 & 384 & 363 & 368 & 348 & 348 \\
+trap $k=128$         & 1\,562 & 1\,555 & 1\,555 & 1\,535 & 1\,546 & 1\,498 & 1\,412 & 1\,412 \\
+trap $k=256$         & 3\,098 & 3\,091 & 3\,091 & 3\,062 & 3\,080 & 2\,993 & 2\,842 & 2\,842 \\
+spur $k=8$, $L=2$    & 87 & 87 & 87 & 87 & 87 & 87 & 87 & 87 \\
+spur $k=32$, $L=2$   & 372 & 372 & 419 & 372 & 389 & 376 & 372 & 372 \\
+barrier $N=400$      & 1\,554 & 1\,329 & 1\,297 & 1\,190 & 1\,183 & 1\,019 & 957 & cap \\
+lattice $d=3$, $L=8$ & 1\,307 & 1\,307 & 1\,307 & 1\,307 & 1\,307 & 1\,307 & 1\,307 & 1\,307 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+The cap was fixed with the schedule constants and is not the best of the values
+tried. On the trap chains the cost falls as it grows, and over the six chain rows the
+geometric mean is $420$ calls at $j_{\max}=7$ against $392$ uncapped, so the setting
+used throughout costs seven per cent there. The bound itself is not idle: on the
+barrier path the cost runs from $1\,554$ at $j_{\max}=3$ to $957$ at $j_{\max}=32$,
+and removing it leaves the run at its width cap without the target. The lattice row
+does not move across the range. What the sweep supports is a bound rather than this
+bound, and the direction of improvement on the chain families is recorded here rather
+than taken.
+
+
+\begin{table}[!htbp]\centering
+\caption{What a firing foretells. Each iteration is scored by whether the next one
+fails to descend in $f$. The horizon rule is disabled while the statistic is
+recorded, so it never acts on its own prediction. Seventeen instances --- six trap
+chains, seven spur chains, three barrier paths and a three-dimensional lattice ---
+give $2\,116$ iterations at a base rate of $0.109$.}
+\label{tab:jpred}\small
+\begin{tabular}{lrrrr}
+\toprule
+$j_{\max}$ & fires on & iterations & followed by no descent & when it does not fire \\ \midrule
+3    & 0.316 & 668   & 0.332 & 0.006 \\
+4    & 0.609 & 1\,289 & 0.172 & 0.011 \\
+5    & 0.583 & 1\,234 & 0.180 & 0.010 \\
+7    & 0.835 & 1\,766 & 0.127 & 0.017 \\
+10   & 0.849 & 1\,797 & 0.125 & 0.022 \\
+16   & 0.849 & 1\,797 & 0.123 & 0.031 \\
+32   & 0.849 & 1\,797 & 0.123 & 0.031 \\
+none & 0.849 & 1\,797 & 0.123 & 0.031 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+The cap moves the rule along the trade of Section~\ref{sec:horizon} rather than
+making it uniformly sharper or blunter. A firing is followed by a failure to descend
+between three and thirty times more often than a non-firing at every setting, so the
+statistic carries information across the whole range; what the cap changes is how
+much of the time the rule speaks. At $j_{\max}=3$ it is silent on two iterations in
+three and sharp when it speaks, and at $j_{\max}=7$ and above it speaks on five in
+six and is correspondingly blunter. The cheaper settings of
+Table~\ref{tab:jcap} are the ones that speak more, which is the asymmetry
+Section~\ref{sec:horizon} describes: on these families a needless widening is
+cheaper than a stall left to run.
+
+\section{Ablation of the Correction Terms}
+\label{app:ablate}
+This appendix reports what each correction term of Eq.~\eqref{eq:q} contributes. We
+rerun the rules with $\mu=0$, with $\alpha=0$, and with both set to zero.
+Table~\ref{tab:ablate} reports the ablation for the Ball-ArgMin and Table~\ref{tab:ablate4} repeats it in all four
+cells. Neither term drives the schedule effect on the trap chains, where both are
+inert in every cell. Off the trap chains the dead-end term is live wherever a
+degree-one vertex above threshold exists, and there it engages in the ball-continuous
+cell alone, costing between $1$ and $18$ per cent on those rows and moving the
+ball-geometry schedule effect from $1.76$--$2.11$ to $1.58$--$1.90$. The recency term
+is inert in the ball-continuous cell on every instance reported here but not in every
+cell, costing $8$ and $12$ per cent in the ball-integer cell on two barrier paths.
+Both terms are inert under shell geometry throughout, because neither a dead end nor a
+revisit arises there in these families.
+ 
+\begin{table}[!htbp]\centering
+\caption{Correction-term ablation. \emph{Leaves} counts degree-one vertices above
+threshold, which is where the dead-end term can act at all.}
+\label{tab:ablate}\small
+\begin{tabular}{lrrrrr}
+\toprule
+Instance & full & no dead-end & no recency & neither & leaves \\ \midrule
+Trap chain $k{=}32$ & 384 & 384 & 384 & 384 & 0 \\
+Trap chain $k{=}128$ & 1\,535 & 1\,535 & 1\,535 & 1\,535 & 0 \\
+Chorded path $N{=}400$ & \textbf{82} & 83 & \textbf{82} & 83 & 1 \\
+Chorded path $N{=}1600$ & \textbf{291} & 323 & \textbf{291} & 323 & 1 \\
+Barrier path $h{=}5$ & \textbf{98} & 116 & \textbf{98} & 123 & 1 \\
+Barrier path $h{=}20$ & \textbf{98} & 109 & \textbf{98} & 109 & 1 \\
+Lattice $d{=}3$, $L{=}8$ & 1\,307 & 1\,307 & 1\,307 & 1\,307 & 0 \\
+Randomised, median & 388 & 388 & 388 & 388 & 0 \\ \bottomrule
+\end{tabular}
+\end{table}
+ 
+Table~\ref{tab:ablate} shows the dead-end term load-bearing exactly where a dead
+end exists --- the chorded and barrier paths each carry one degree-one vertex
+above threshold, their start, and removing the term costs between $1$ and $18$ per
+cent there. In the continuous-ball cell the recency term is \textbf{inert on every instance in this paper}:
+setting $\alpha=0$ reproduces the full method's call count on all eight rows. It
+engages only on a landscape that returns the current vertex to a previously occupied
+vertex, which none of these families produces. Removing both is not the sum of
+removing each --- $123$ against $116$ on the narrowest barrier --- so they
+interact through the argmin even where one is individually inert. The leaf count
+is for the deterministic families; the randomised chains share the regular chain's
+construction and carry no degree-one vertex above threshold either.
+The ablation above runs Ball-ArgMin, which is the cell the rest of the
+paper reports as ``the ball rule''. Because the factorial comparison rests on the
+four cells being matched, the same ablation is also run in each of them.
+ 
+\begin{table}[!htbp]\centering
+\caption{Correction terms ablated in all four cells, $\theta=0.5$, $w_{\max}=32$.
+Omitted rows carry no information: on both trap chains all four cells are identical
+under all four ablations, and under \emph{shell} geometry every cell is unchanged on
+every instance, since neither a dead end nor a revisit arises there in these
+families. Listed are the two ball cells on the five instances where anything moves.
+\emph{sched.} is the schedule effect
+$\mathcal{S}_{\mathrm{int}}/\mathcal{S}_{\mathrm{cont}}$ at ball geometry, with the
+dead-end term present and absent.}
+\label{tab:ablate4}\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrrrr}
+\toprule
+& & \multicolumn{4}{c}{objective calls} & \multicolumn{2}{c}{sched., ball} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-8}
+Instance & cell & full & no dead-end & no recency & neither & full & no dead-end \\ \midrule
+Chorded $N{=}400$  & Ball-ArgMin & 82  & 83  & 82  & 83  & \multirow{2}{*}{1.84} & \multirow{2}{*}{1.82} \\
+                   & ball int. & 151 & 151 & 151 & 151 & & \\ \midrule
+Chorded $N{=}1600$ & Ball-ArgMin & 291 & 323 & 291 & 323 & \multirow{2}{*}{1.76} & \multirow{2}{*}{\textbf{1.58}} \\
+                   & ball int. & 511 & 511 & 511 & 511 & & \\ \midrule
+Barrier $h{=}5$    & Ball-ArgMin & 98  & 116 & 98  & 123 & \multirow{2}{*}{1.99} & \multirow{2}{*}{\textbf{1.68}} \\
+                   & ball int. & 195 & 195 & \textbf{211} & 211 & & \\ \midrule
+Barrier $h{=}20$   & Ball-ArgMin & 98  & 109 & 98  & 109 & \multirow{2}{*}{2.11} & \multirow{2}{*}{\textbf{1.90}} \\
+                   & ball int. & 207 & 207 & 207 & 207 & & \\ \midrule
+Barrier $h{=}1000$ & Ball-ArgMin & 98  & 109 & 98  & 109 & \multirow{2}{*}{2.09} & \multirow{2}{*}{\textbf{1.88}} \\
+                   & ball int. & 205 & 205 & \textbf{229} & 229 & & \\ \bottomrule
+\end{tabular}
+\end{table}
+ 
+Two points follow from the table. The first bears on the paper's main claim.
+ 
+On the \emph{trap chains} --- the rows carrying the positive result of
+Section~\ref{sec:results} --- both terms are inert in all four cells and the
+schedule effect is identical to three digits with and without them, so the
+principal measured effect is not produced by either correction term.
+ 
+On the \emph{chorded and barrier paths} the dead-end term inflates the
+ball-geometry schedule effect, because it engages in the ball-continuous cell and
+nowhere else: removing it moves that effect from $1.76$, $1.99$, $2.11$, $2.09$ to
+$1.58$, $1.68$, $1.90$, $1.88$ on the four rows where it acts. The quoted range
+$1.76$--$2.11$ for the ball-geometry schedule effect is thus partly a property of
+the composite potential rather than of the schedule alone on those rows, though
+not on the trap chains. The shell-geometry schedule effect is unchanged on every
+row, since neither term engages under shell geometry in these families.
+ 
+The \emph{recency term} has no effect in the ball-continuous cell on any family, as the
+preceding table shows. It does have one in the ball-integer cell, where removing it costs
+$8$ and $12$ per cent on two barrier paths. Its inertness therefore holds only for the
+continuous cell.
+ 
+\section{A Search over the Schedule Constants}
+\label{sec:tuning}
+
+The constants of the continuous schedule were fixed before the main
+experiments and not selected by a parameter search. The horizon
+threshold was fixed at $\theta=0.5$, with its sensitivity examined in
+Appendix~\ref{app:sweeps}. Here we ask how much the results change when all
+six quantities are tuned together. The search is exploratory: the settings are
+evaluated on only part of the benchmark and do not replace the
+configuration used in the main experiments.
+
+\subsubsection{Search Space and Best Setting}
+\label{sec:searchspace}
+
+We drew 4,000 settings uniformly from
+$\sigma_0\in[0.5,6]$,
+$\sigma_{\min}\in[0.2,2]$,
+$\beta\in[0.5,0.99]$,
+growth factor $\in[1.05,3]$,
+coefficient $\in[1,4]$, and $\theta\in[0,1]$.
+Each setting was scored by the geometric mean of the objective calls
+Ball-ArgMin used on the four regular trap chains
+($k=8,32,128,256$). No other instances entered the search.
+Of the 4,000 settings, 3,574 solved all four chains. Table~\ref{tab:tuned}
+reports the best sampled setting. The ten best settings all use a large
+starting width, from a large $\sigma_0$ and coefficient, while $\beta$, the
+growth factor and $\theta$ vary widely. The starting width therefore appears
+to account for much of the improvement.
+
+\begin{table}[!htbp]\centering
+\caption{The constants used in the main experiments and the best
+setting among the 4,000 sampled values. The starting width is
+$\lceil\text{coefficient}\times\sigma_0\rceil$.}
+\label{tab:tuned}\small
+\begin{tabular}{lrr}
+\toprule
+ & this paper & searched \\ \midrule
+$\sigma_0$            & 2.00 & 5.96 \\
+$\sigma_{\min}$       & 0.80 & 1.51 \\
+$\beta$               & 0.85 & 0.72 \\
+growth factor         & 1.40 & 1.56 \\
+coefficient           & 2.20 & 3.78 \\
+$\theta$              & 0.50 & 0.14 \\ \midrule
+starting width        & 5    & 23 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+A coordinate refinement found a larger shell-to-ball saving, a geometric
+mean of $1.502$ on the four training chains, with $\sigma_0=6.85$,
+$\sigma_{\min}=2.11$, $\beta=0.669$, growth factor $1.56$ and coefficient
+$4.35$, which gives a starting width of $30$. That is close to the cap
+$w_{\max}=32$, so the result depends partly on the cap and does not
+establish an interior optimum. The comparisons below use the sampled setting
+with starting width $23$, for which the wider benchmark results are
+available.
+
+Table~\ref{tab:tunedres} compares this setting with the constants
+used in the paper. On the trap chains, the geometric-mean saving
+over textbook shell VND rises from $1.083$ to $1.443$. The spur chains,
+which were not used for tuning, show the same pattern: the saving rises
+from $1.19$--$1.74$ to $1.45$--$1.82$ and keeps increasing with escape
+distance. On the transmission
+snapshots, Ball-ArgMin is cheaper than textbook shell VND at
+$3\,513$ of the $6\,829$ buses where both solve, against $1\,175$ under
+the original constants, and is the cheapest of seven methods at
+$1\,729$ of them, against $141$.
+
+\begin{table}[!htbp]\centering
+\caption{The sampled setting against the constants used in this
+paper. The first two blocks report textbook shell VND calls divided
+by Ball-ArgMin calls, so larger values indicate greater savings.
+The final block counts buses, in each network group first where
+Ball-ArgMin is cheaper than textbook shell VND and then where it is
+the cheapest of all seven methods.}
+\label{tab:tunedres}\small
+\begin{tabular}{lrr}
+\toprule
+ & this paper & searched \\ \midrule
+Trap chain $k{=}8$   & 1.09 & 2.22 \\
+Trap chain $k{=}32$  & 1.08 & 1.45 \\
+Trap chain $k{=}128$ & 1.08 & 1.27 \\
+Trap chain $k{=}256$ & 1.09 & 1.24 \\
+Trap chain $k{=}512$ & 1.08 & 1.23 \\
+Geometric mean       & 1.083 & 1.443 \\ \midrule
+Spur chain $r{=}4$   & 1.19 & 1.45 \\
+Spur chain $r{=}5$   & 1.37 & 1.59 \\
+Spur chain $r{=}6$   & 1.52 & 1.70 \\
+Spur chain $r{=}7$   & 1.74 & 1.82 \\ \midrule
+Transmission snapshots, cheaper than shell VND & 1\,175 & 3\,513 \\
+Transmission snapshots, cheapest of seven      & 141   & 1\,729 \\
+Distribution networks, cheaper than shell VND  & 85    & 76 \\
+Distribution networks, cheapest of seven       & 40    & 41 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+The improvement does not transfer uniformly to the distribution
+networks. Ball-ArgMin is cheapest of seven methods in $41$ cases under
+the searched setting, against $40$ under the original constants. The near
+tie hides different outcomes: the count rises from $8$ to $21$ on Oberrhein
+and from $6$ to $20$ on the European feeder, but falls from $26$ to zero
+on Schutterwald. The number of buses where both Ball-ArgMin and shell VND
+solve also changes, from $1\,073$ to $1\,129$.
+
+The two quantities of Eq.~\eqref{eq:iota} move differently under the two settings.
+A wider starting neighbourhood can lengthen the extra distance the shell rule
+travels, but it can also raise the evaluation cost per hop. On
+\texttt{case1888rte} median route inflation rises from $1.17$ to $2.94$ while
+median cost per hop falls from $2.23$ to $2.09$, and Ball-ArgMin is accordingly
+cheaper at $75.4\%$ of buses under the searched setting against $6.0\%$ under the
+original one. On Schutterwald the route inflation rises only
+from $1.33$ to $1.55$ while the cost per hop increases from
+$3.08$ to $4.57$, and Ball-ArgMin is cheaper at none of the tested buses.
+The same wider start can therefore shorten routes enough to help on one
+network and add cost without enough shortening on another.
+
+The tuning also changes the results behind the factorial analysis.
+With $\theta=0.14$, the ball-integer variant on the $k=32$ trap chain rises
+from $731$ to $1\,627$ calls, and the shell-continuous variant fails on most
+tested rows, so the four-cell comparison is no longer available across the
+benchmark. The four cells still solve on the chorded path at $N=400$, but one
+row cannot replace the broader comparison. Tuned Ball-ArgMin also becomes
+cheaper than shell VND where it was dearer before: the three barrier paths fall from
+$98$ calls to $65$, $65$, and $71$, against $78$ for shell VND;
+the chorded path at $N=400$ falls from $82$ to $40$, against $55$;
+and the three-dimensional lattice at $L=8$ falls from $1\,307$
+to $518$, against $521$. These reversals show that the boundary between favourable and unfavourable
+graph families depends partly on the parameter setting.
+
+The search does not cover the full benchmark. The randomised trap chains
+and the random and proximity families of Table~\ref{tab:nonchain} were not
+measured under the searched setting, the sensitivity studies of
+Appendix~\ref{app:sweeps} were not repeated, and Tabu Search and variable
+neighbourhood search were not rerun, so their comparisons keep the original
+baseline results. The randomised trap-chain generator in the tuning harness
+also did not reproduce every published call count, so its results are not a
+complete reproduction of that experiment.
+
+Taken together, the results show that parameter choice accounts for a
+substantial part of Ball-ArgMin's measured cost. The searched setting
+improves its performance on the corridor benchmarks and many
+transmission-network cases, but the gains do not extend to every network or
+preserve every result of the factorial analysis. The original configuration
+therefore remains the basis of the main experiments, and this search shows
+how strongly the measured cost depends on the schedule constants.
+
+\section{Component Ablation}
+\label{sec:ablation}
+To isolate the effects of the two design choices, we compare all four combinations of neighbourhood geometry and width-update schedule, holding the remaining components fixed. Table~\ref{tab:factorial} reports the results. Its first four columns are the four cells in objective calls. The columns that follow divide one cell by another: $g_{\mathcal{S}}$ is the effect of changing the geometry at schedule $\mathcal{S}$, $s_{\mathcal{G}}$ the effect of changing the schedule at geometry $\mathcal{G}$, and the last two columns the two main effects and their interaction.
+ 
+\begin{table}[!htbp]\centering
+\caption{Objective-evaluation counts for the four combinations of neighbourhood
+geometry (ball or shell) and width-update schedule (integer or continuous). All four
+minimise Eq.~\eqref{eq:q}, run the horizon rule at $\theta=0.5$, cap at
+$w_{\max}=32$ and read through the same objective evaluator, so they differ only in
+geometry and schedule. Bold in the call columns marks the cheapest cell in a row, and
+bold in the effect columns the larger of the two effects. $^{\dagger}$The
+shell-continuous cell solves $15$ of the $20$ randomised instances and $170$ is the
+median over those $15$, not over all twenty, so it is not comparable with the other
+three entries in that row and the effect columns for that row are computed from the
+integer cells only.}
+\label{tab:factorial}\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+& \multicolumn{2}{c}{ball $B(x,w)$} & \multicolumn{2}{c}{shell $S(x,w)$} & \multicolumn{4}{c}{simple effects} & \multicolumn{2}{c}{main / inter.} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-9}\cmidrule(lr){10-11}
+Instance & cont. & int. & cont. & int. & $g_{\mathrm{int}}$ & $g_{\mathrm{cont}}$ & $s_{\mathrm{ball}}$ & $s_{\mathrm{shell}}$ & geom./sched. & inter. \\ \midrule
+Trap chain $k{=}8$    & 94 & 195 & \textbf{36} & 191 & 1.02 & 2.61 & \textbf{2.07} & 5.31 & 1.63 / 3.32 & 0.39 \\
+Trap chain $k{=}32$   & 384 & 731 & \textbf{123} & 719 & 1.02 & 3.12 & \textbf{1.90} & 5.85 & 1.78 / 3.34 & 0.33 \\
+Trap chain $k{=}128$  & \textbf{1\,535} & 2\,875 & fails & 2\,831 & 1.02 & --- & \textbf{1.87} & --- & --- & --- \\
+Trap chain $k{=}256$  & \textbf{3\,062} & 5\,737 & fails & 5\,647 & 1.02 & --- & \textbf{1.87} & --- & --- & --- \\
+Randomised $k{=}32$, median & 388 & 748 & \textbf{170}$^{\dagger}$ & 719 & 1.04 & --- & \textbf{1.93} & --- & --- & --- \\
+Chorded path $N{=}400$  & 82 & 151 & \textbf{53} & 151 & 1.00 & 1.55 & \textbf{1.84} & 2.85 & 1.24 / 2.29 & 0.65 \\
+Chorded path $N{=}1600$ & 291 & 511 & \textbf{233} & 511 & 1.00 & 1.25 & \textbf{1.76} & 2.19 & 1.12 / 1.96 & 0.80 \\
+Barrier path $h{=}5$, $w{=}1$    & 98 & 195 & \textbf{78} & 229 & 0.85 & 1.26 & \textbf{1.99} & 2.94 & 1.03 / 2.42 & 0.68 \\
+Barrier path $h{=}20$, $w{=}2$   & 98 & 207 & \textbf{78} & 229 & 0.90 & 1.26 & \textbf{2.11} & 2.94 & 1.07 / 2.49 & 0.72 \\
+Barrier path $h{=}1000$, $w{=}4$ & 98 & 205 & \textbf{60} & 229 & 0.90 & 1.63 & \textbf{2.09} & 3.82 & 1.21 / 2.83 & 0.55 \\
+Lattice $d{=}2$, $L{=}20$ & fails & fails & fails & fails & --- & --- & --- & --- & --- & --- \\
+Lattice $d{=}3$, $L{=}8$  & 1\,307 & 5\,593 & fails & \textbf{621} & \textbf{9.01} & --- & 4.28 & --- & --- & --- \\
+Lattice $d{=}3$, $L{=}12$ & 5\,830 & 29\,525 & fails & \textbf{1\,909} & \textbf{15.47} & --- & 5.06 & --- & --- & --- \\ \midrule
+\multicolumn{5}{l}{geometric mean, the seven complete rows} & 0.95 & 1.70 & 1.96 & 3.50 & \textbf{1.27 / 2.62} & \textbf{0.56} \\ \bottomrule
+\end{tabular}
+\end{table}
+ 
+\subsubsection{Simple Effects, Main Effects and the Interaction}
+\label{sec:simple}
+Table~\ref{tab:factorial} reports both simple effects
+($g_{\mathcal{S}}$, geometry at schedule $\mathcal{S}$; $s_{\mathcal{G}}$, schedule
+at geometry $\mathcal{G}$), and, on the seven rows where all four cells solve, the
+main effects as geometric means of the corresponding pair and the interaction
+$s_{\mathrm{ball}}/s_{\mathrm{shell}}$, which equals
+$g_{\mathrm{int}}/g_{\mathrm{cont}}$ identically.
+ 
+On these chain- and path-structured rows the schedule effect is the
+larger of the two. Its main effect is $2.62$ in geometric mean, range
+$1.96$--$3.34$ across rows, against $1.27$ for geometry, range $1.03$--$1.78$. The
+simple effects bracket this: varying the schedule alone costs $1.76$ to $2.11$
+times under ball geometry and $2.19$ to $5.85$ times under shell geometry, while
+varying the geometry alone costs $0.85$ to $1.04$ times at
+$\mathcal{S}_{\mathrm{int}}$ and $1.25$ to $3.12$ times at
+$\mathcal{S}_{\mathrm{cont}}$. On the three barrier paths at
+$\mathcal{S}_{\mathrm{int}}$ the ball is the cheaper geometry, by $10$ to $15$ per
+cent.
+ 
+The interaction is substantial and has the same sign on every row. It
+is $0.56$ in geometric mean and lies in $[0.33,0.80]$, so the schedule effect is
+between a third and four fifths as large under ball geometry as under shell geometry on
+every one of the seven rows. At $k=32$ the integer-to-continuous saving is $731$ calls down to
+$384$ under the ball and $719$ down to $123$ under the shell. What the continuous
+schedule removes is passes rather than the cost of a pass: it starts wide and
+advances multiplicatively, so it tries fewer widths, but each width it does try
+still costs a whole ball under ball geometry and only a shell under shell geometry.
+The geometry therefore caps how much the schedule can save, which is the interaction.
+Neither main effect can be quoted without the other, and the small geometric factor
+holds only at $\mathcal{S}_{\mathrm{int}}$.
+ 
+On three-dimensional lattices the ordering of the simple effects
+reverses. Geometry at $\mathcal{S}_{\mathrm{int}}$ costs $9.0$ and $15.5$ times,
+against a schedule effect under ball geometry of $4.3$ and $5.1$. No decomposition
+is available on these rows because the shell-continuous cell does not solve, so the
+lattices contribute simple effects only and do not appear in
+Table~\ref{tab:factorial}. One interpretation consistent with
+Proposition~\ref{prop:ball} is that a three-dimensional ball grows as $r^3$, so the
+interior a resetting ball re-reads at every width is large relative to the shell
+that avoids it, whereas on a corridor the two differ by a constant.
+ 
+The cheapest cell is the least robust. The shell-continuous cell is
+cheapest of the four wherever it solves --- seven of twelve instances --- but fails
+on the two long trap chains, on all three lattices and on five of the twenty
+randomised chains, against one instance and no randomised chain for the continuous
+ball, so its lower cost does not transfer across the benchmark.
+\subsubsection{Spread behind the Randomised Median}
+\label{sec:spread}
+Over the twenty randomised
+instances (seeds $1234$--$1253$) the four cells give, as min--max with
+interquartile range, $375$--$401$ (IQR $12.5$) and $695$--$797$ (IQR $53$) for the
+two ball cells, $89$--$246$ (IQR $80$, over its $15$ solved) for shell-continuous,
+and exactly $719$ on all twenty for shell-integer, so randomising the objective
+leaves that cell's cost unchanged. The ball ranges are \emph{disjoint} --- the
+largest continuous value is below the smallest integer one --- so the schedule
+effect on this family is not an artefact of the median.
+
+ 
+\subsubsection{Firing Rate of the Horizon Rule}
+\label{sec:firing}
+All four cells run Eq.~\eqref{eq:rho} at $\theta=0.5$, so the rule is held fixed
+in the sense that matters for parameter-matching. Its \emph{firing rate} is not
+fixed, because $\rho_m$ is computed on the current neighbourhood and the two
+geometries present different value distributions: a ball contains the current vertex and
+the whole interior, hence many near-tied low values, whereas a shell at distance $w$ is
+a smaller and more dispersed set. Table~\ref{tab:fires} instruments the firing count.
+ On the trap chains the rule fires at $25\%$
+against $31\%$ at $k=32$ and $20\%$ against $25\%$ at $k=8$, close but not equal, and
+those are the rows carrying the positive result.
+
+\subsubsection{Residual Confounds}
+\label{sec:confounds}
+The dead-end term of Eq.~\eqref{eq:q} engages in the
+ball-continuous cell alone, which moves the ball-geometry schedule effect from
+$1.76$--$2.11$ to $1.58$--$1.90$ on the chorded and barrier paths. The horizon rule
+fires at different rates under the two geometries, never under shell geometry on those
+rows and between $9$ and $33$ per cent under ball geometry, so part of the geometry
+effect there is the widening criterion rather than the neighbourhood shape. A cell
+lacking either component would no longer be parameter-matched, so neither confound
+can be removed inside this design. On the trap chains both terms are inert in every
+cell and the firing rates are close.
+
+\section{Reproduction}
+\label{app:repro}
+The reproduction package accompanies this paper as a source archive. It contains the
+programs, a build-and-compare script, and the reference output of every program.
+ 
+Every table in this paper except Tables~\ref{tab:scada}
+and~\ref{tab:feeder} is produced by one
+of twenty-four C++20 programs requiring only a compiler: the five-method comparison and the non-chain families, the
+four-cell factorial, the call accounting, the threshold sweep in two forms, the
+deception-removed control, the volume enumeration and width-cap sweep, the
+correction-term ablation in the continuous cell and in all four cells, the horizon
+firing counts, the randomised-instance distributions, the per-seed VNS solve counts,
+the width-cap audit of Appendix~\ref{app:sweeps}, and --- for the second corridor
+generator of Section~\ref{sec:oos} --- the invariant assertions, the five-method
+comparison, the factorial and the evaluation of Corollary~\ref{cor:penalty} at its
+ascent vertex. Seven further programs cover the noisy objective evaluator: the four
+factorial cells under noise, the eight-method comparison of
+Table~\ref{tab:noisebase}, the repeated-read control, the constant sensitivity of
+Table~\ref{tab:noisesens}, the width and threshold sweep of
+Table~\ref{tab:noisetuned}, the crossed experiment of Table~\ref{tab:twobytwo}, the threshold sweep of
+Table~\ref{tab:thresh}, and the running-median comparison. Each draws its
+noise from a seeded \texttt{mt19937\_64} and a
+\texttt{std::normal\_distribution}, whose variate sequence is not specified to agree
+between standard libraries, so their cells reproduce within sampling error rather
+than cell-for-cell. A script builds each, runs it, and
+diffs its output against a shipped reference, reporting a pass count. The invariant
+assertions run first, since nothing downstream of a violated invariant would be
+valid. Graphs are
+generated in process; objective counts come from the counting objective evaluator of
+Section~\ref{sec:methods}. No timings are reported, so nothing is
+hardware-dependent.
+ 
+The distribution networks of Section~\ref{sec:gridresults} are the one part of the
+package that is not self-contained C++, because the three networks and their load flow
+come from pandapower \citep{thurner2018pandapower}. Four Python programs cover them:
+the network topology and the voltage objective, the hop-counting walks that measure
+$\iota$ and $\omega$, the enumeration and the comparison of all seven rules, and a
+check that runs first and stops the rest unless the hop-counting walks return the
+trap-chain counts of Table~\ref{tab:main} exactly and agree call for call with the
+rule implementations at twelve buses of each network.
+ 
+Reproducibility across standard libraries constrains the generators. The trap
+chains, chorded paths, barrier paths and lattices are deterministic. The
+randomised chains draw from a seeded \texttt{mt19937} by dividing one raw
+$32$-bit output by $2^{32}$, which is specified behaviour. The random near-regular
+and proximity generators permute candidate vertices with an explicit Fisher--Yates
+draw over the generator's raw output rather than with \texttt{std::shuffle}, whose
+permutation is not specified to agree between \texttt{libstdc++} and
+\texttt{libc++} and which would therefore give different instances on the two
+toolchains from the same seed. With that and the seed sequences of Appendix~\ref{app:gen}, every deterministic count
+in this paper reproduces cell-for-cell across GCC 13.3.0 / x86-64 and Apple
+Clang 17.0.0 / arm64. The suite reports $17$ of $17$ deterministic programs passing on both, which covers
+every deterministic table and the invariant assertions on the second
+corridor generator of Section~\ref{sec:oos}. The seven programs for the noisy objective
+evaluator stand outside that count for the reason given above and have been run on
+GCC~13.3.0 / x86-64.
+ 
+\section*{Declarations}
+
+\noindent\textbf{Funding.} No funding was received for conducting this study.
+
+\medskip\noindent\textbf{Competing interests.} The author declares no competing
+interests.
+
+\medskip\noindent\textbf{Data availability.} The electrical networks are published
+models distributed with pandapower \citep{thurner2018pandapower} and the transmission
+snapshots are published in a standard power-flow format \citep{josz2016ac}. All
+synthetic instances are generated in process by the accompanying programs from the
+seeds given in Appendix~\ref{app:gen}, so no separate data deposit is required.
+
+\medskip\noindent\textbf{Code availability.} The measurement programs described in
+Appendix~\ref{app:repro} accompany this submission as a source archive.
+
+\medskip\noindent\textbf{Author contributions.} N.A. is the sole author and performed
+all stages of the work.
+
+\begin{thebibliography}{99}
+
+\bibitem[Ahuja et al.(2002)]{ahuja2002vlsn}
+Ahuja RK, Ergun \"{O}, Orlin JB, Punnen AP (2002) A survey of very large-scale
+neighborhood search techniques. Discrete Appl Math 123(1--3):75--102
+
+\bibitem[Audet and Dennis(2006)]{audet2006mads}
+Audet C, Dennis JE Jr (2006) Mesh adaptive direct search algorithms for
+constrained optimization. SIAM J Optim 17(1):188--217
+
+\bibitem[Battiti and Tecchiolli(1994)]{battiti1994reactive}
+Battiti R, Tecchiolli G (1994) The reactive tabu search. ORSA J Comput
+6(2):126--140
+
+\bibitem[Brimberg et al.(2023)]{brimberg2023vns}
+Brimberg J, Salhi S, Todosijevi\'{c} R, Uro\v{s}evi\'{c} D (2023) Variable
+neighborhood search: the power of change and simplicity. Comput Oper Res
+155:106221
+
+\bibitem[Davidovi\'{c} et al.(2026)]{davidovic2025parallel}
+Davidovi\'{c} T, Jak\v{s}i\'{c}-Kr\"{u}ger T, Crainic TG (2026) A survey of
+parallel variable neighborhood search strategies. In: Selected topics on
+variable neighborhood search. Zbornik Radova, Mathematical Institute of the
+Serbian Academy of Sciences and Arts, pp 81--175.
+\url{https://doi.org/10.64191/zr2510310104}
+
+\bibitem[de Armas and Moreno-P\'{e}rez(2025)]{dearmas2025survey}
+de Armas J, Moreno-P\'{e}rez JA (2025) A survey on variable neighborhood search
+for sustainable logistics. Algorithms 18(1):38
+
+\bibitem[den Besten and St\"{u}tzle(2001)]{denbesten2001}
+den Besten M, St\"{u}tzle T (2001) Neighborhoods revisited: an experimental
+investigation into the effectiveness of variable neighborhood descent for
+scheduling. In: Proc 4th Metaheuristics International Conference (MIC), Porto
+
+\bibitem[Diana and de Souza(2020)]{diana2020vnd}
+Diana ROM, de Souza SR (2020) Analysis of variable neighborhood descent as a
+local search operator for total weighted tardiness problem on unrelated
+parallel machines. Comput Oper Res 117:104886
+
+\bibitem[Doerr and Sutton(2019)]{doerr2019median}
+Doerr B, Sutton AM (2019) When resampling to cope with noise, use median, not
+mean. In: Proc Genetic and Evolutionary Computation Conference (GECCO),
+pp 242--248
+
+\bibitem[Duarte et al.(2018)]{duarte2018vnd}
+Duarte A, S\'{a}nchez-Oro J, Mladenovi\'{c} N, Todosijevi\'{c} R (2018) Variable
+neighborhood descent. In: Mart\'{i} R, Pardalos PM, Resende MGC (eds) Handbook
+of heuristics. Springer, Cham, pp 341--367
+
+\bibitem[Fawcett and Hoos(2016)]{fawcett2016ablation}
+Fawcett C, Hoos HH (2016) Analysing differences between algorithm
+configurations through ablation. J Heuristics 22(4):431--458
+
+\bibitem[Filipovi\'{c} and Kartelj(2024)]{filipovic2024tvns}
+Filipovi\'{c} V, Kartelj A (2024) Topological variable neighborhood search.
+J Big Data 11:178
+
+\bibitem[Glover(1989)]{glover1989tabu}
+Glover F (1989) Tabu search---part I. ORSA J Comput 1(3):190--206
+
+\bibitem[Halim et al.(2026)]{halim2026confidence}
+Halim E, Singh HK, Ray T (2026) Confidence-based ranking with adaptive sampling
+for noisy black-box optimisation. arXiv:2607.14936
+
+\bibitem[Hansen and Mladenovi\'{c}(2003)]{hansen2003vns}
+Hansen P, Mladenovi\'{c} N (2003) Variable neighborhood search. In: Glover F,
+Kochenberger GA (eds) Handbook of metaheuristics. Kluwer, Boston, pp 145--184.
+\url{https://doi.org/10.1007/0-306-48056-5_6}
+
+\bibitem[Hoos(2002)]{hoos2002adaptive}
+Hoos HH (2002) An adaptive noise mechanism for WalkSAT. In: Proc 18th National
+Conference on Artificial Intelligence (AAAI), pp 655--660
+
+\bibitem[Horn et al.(1994)]{horn1994long}
+Horn J, Goldberg DE, Deb K (1994) Long path problems. In: Parallel problem
+solving from nature --- PPSN III, Lecture notes in computer science, vol 866.
+Springer, Berlin
+
+\bibitem[Hutter et al.(2014)]{hutter2014fanova}
+Hutter F, Hoos H, Leyton-Brown K (2014) An efficient approach for assessing
+hyperparameter importance. In: Proc 31st International Conference on Machine
+Learning, PMLR, vol 32, pp 754--762
+
+\bibitem[Josz et al.(2016)]{josz2016ac}
+Josz C, Fliscounakis S, Maeght J, Panciatici P (2016) AC power flow data in
+MATPOWER and QCQP format: iTesla, RTE snapshots, and PEGASE. arXiv:1603.01533
+
+\bibitem[Karp and Kung(2000)]{karp2000gpsr}
+Karp B, Kung HT (2000) GPSR: greedy perimeter stateless routing for wireless
+networks. In: Proc 6th ACM/IEEE International Conference on Mobile Computing
+and Networking (MobiCom), pp 243--254
+
+\bibitem[Khanna et al.(2025)]{khanna2025sparse}
+Khanna S, Padaki A, Waingarten E (2025) Sparse navigable graphs for nearest
+neighbor search: algorithms and hardness. arXiv:2507.14060
+
+\bibitem[Kisse et al.(2020)]{kisse2020gis}
+Kisse JM, Braun M, Letzgus S, Kneiske TM (2020) A GIS-based planning approach
+for urban power and natural gas distribution grids with different heat pump
+scenarios. Energies 13(16):4052
+
+\bibitem[Leong et al.(2006)]{leong2006geographic}
+Leong B, Liskov B, Morris R (2006) Geographic routing without planarization.
+In: Proc 3rd USENIX Symposium on Networked Systems Design and Implementation
+(NSDI)
+
+\bibitem[Llewellyn et al.(1989)]{llewellyn1989local}
+Llewellyn DC, Tovey C, Trick M (1989) Local optimization on graphs. Discrete
+Appl Math 23(2):157--178
+
+\bibitem[L\"{u} et al.(2011)]{lu2011neighborhood}
+L\"{u} Z, Hao JK, Glover F (2011) Neighborhood analysis: a case study on
+curriculum-based course timetabling. J Heuristics 17(2):97--118
+
+\bibitem[Malkov and Yashunin(2020)]{malkov2018efficient}
+Malkov YA, Yashunin DA (2020) Efficient and robust approximate nearest neighbor
+search using hierarchical navigable small world graphs. IEEE Trans Pattern Anal
+Mach Intell 42(4):824--836
+
+\bibitem[Mladenovi\'{c} and Hansen(1997)]{mladenovic1997vns}
+Mladenovi\'{c} N, Hansen P (1997) Variable neighborhood search. Comput Oper Res
+24(11):1097--1100
+
+\bibitem[Mussabayev and Mussabayev(2025)]{mussabayev2025vls}
+Mussabayev R, Mussabayev R (2025) Variable landscape search: a novel
+metaheuristic paradigm for unlocking hidden dimensions in global optimization.
+Mathematics 13(22):3667
+
+\bibitem[Ochoa and Herrmann(2018)]{ochoa2018perturbation}
+Ochoa G, Herrmann S (2018) Perturbation strength and the global structure of
+QAP fitness landscapes. In: Parallel problem solving from nature --- PPSN XV.
+Springer, Cham, pp 245--256
+
+\bibitem[Rajabi and Witt(2023)]{rajabi2023stagnation}
+Rajabi A, Witt C (2023) Stagnation detection with randomized local search.
+Evol Comput 31(1):1--29
+
+\bibitem[Robles et al.(2026)]{robles2025shake}
+Robles M, Cavero S, Pardo EG (2026) Variable formulation search for the cyclic
+min-max sitting arrangement problem. In: Variable neighborhood search, Lecture
+notes in computer science. Springer, Cham, pp 134--149.
+\url{https://doi.org/10.1007/978-3-032-19582-1_10}
+
+\bibitem[Schneider et al.(2018)]{mather2018feeders}
+Schneider KP, Mather BA, Pal BC, Ten CW, Shirek G, Zhu H, Fuller J, Pereira JL,
+Ochoa L, Araujo L, Dugan R, Matthias S, Paudyal S, McDermott T, Kersting W
+(2018) Analytic considerations and design basis for the IEEE distribution test
+feeders. IEEE Trans Power Syst 33(3):3181--3188
+
+\bibitem[Thurner et al.(2018)]{thurner2018pandapower}
+Thurner L, Scheidler A, Sch\"{a}fer F, Menke J, Dollichon J, Meier F,
+Meinecke S, Braun M (2018) pandapower---an open-source Python tool for
+convenient modeling, analysis, and optimization of electric power systems.
+IEEE Trans Power Syst 33(6):6510--6521
+
+\bibitem[Torczon(1997)]{torczon1997pattern}
+Torczon V (1997) On the convergence of pattern search algorithms. SIAM J Optim
+7(1):1--25
+
+\bibitem[Wallace(2024)]{wallace2024minimal}
+Wallace MG (2024) Minimal conditions for beneficial neighbourhood search and
+local descent. arXiv:2411.05263
+
+\bibitem[Wang et al.(2021)]{wang2021annsurvey}
+Wang M, Xu X, Yue Q, Wang Y (2021) A comprehensive survey and experimental
+comparison of graph-based approximate nearest neighbor search.
+arXiv:2101.12631
+
+\bibitem[Wang et al.(2025)]{adns2025}
+Wang Z, Hu X, Sun H, Xia W (2025) ADNS: an adaptive dynamic neighborhood search
+method guided by joint learning heuristics and corresponding hyperparameters.
+Appl Soft Comput 180:113280. \url{https://doi.org/10.1016/j.asoc.2025.113280}
+
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,36 @@
+RANDOMISED TRAP CHAINS k=32, seeds 1234..1253: full distributions
+
+  seed 1234 :    395    695    147    719
+  seed 1235 :    401    797    236    719
+  seed 1236 :    385    745    147    719
+  seed 1237 :    389    695    246    719
+  seed 1238 :    384    748   FAIL    719
+  seed 1239 :    388    748    236    719
+  seed 1240 :    400    750   FAIL    719
+  seed 1241 :    384    750   FAIL    719
+  seed 1242 :    375    697    186    719
+  seed 1243 :    379    750    156    719
+  seed 1244 :    388    750    167    719
+  seed 1245 :    384    695   FAIL    719
+  seed 1246 :    396    695     89    719
+  seed 1247 :    388    750   FAIL    719
+  seed 1248 :    399    728    236    719
+  seed 1249 :    375    797    186    719
+  seed 1250 :    398    747    236    719
+  seed 1251 :    379    697    170    719
+  seed 1252 :    399    747    156    719
+  seed 1253 :    394    750    167    719
+
+cell         solved      min       Q1   median       Q3      max
+ball-cont    20/20      375    384.0    388.0    396.5      401   IQR=12.5
+              upper median (11th smallest) = 388
+ball-int     20/20      695    697.0    747.5    750.0      797   IQR=53.0
+              upper median (11th smallest) = 748
+shell-cont   15/20       89    156.0    170.0    236.0      246   IQR=80.0
+              upper median (11th smallest) = 236
+shell-int    20/20      719    719.0    719.0    719.0      719   IQR=0.0
+              upper median (11th smallest) = 719
+
+Note: the paper reports the UPPER median, the 11th smallest of 20.
+For the shell-continuous cell only 15 solve, so its reported 170 is
+the median of those 15 (the 8th smallest of 15), not of 20.

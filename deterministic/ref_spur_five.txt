@@ -1,0 +1,21 @@
+=====================================================================
+ OUT-OF-SAMPLE TEST: SECOND CORRIDOR GENERATOR (spur chain)
+ Same five methods, same settings, same oracle as the main table.
+ Escape distance r = L+3, varied; trap chain has r=4 fixed.
+=====================================================================
+
+instance                      ball shell VND      Tabu Tabu+freq       VNS
+spur k=32 L=1 (r=4)            348       414       575       575       895
+spur k=32 L=2 (r=5)            372       510       543       543      1296
+spur k=32 L=3 (r=6)            398       606       671       671      1746
+spur k=32 L=4 (r=7)            403       702       799       799      2190
+spur k=8 L=2 (r=5)              87       126       135       135       334
+spur k=32 L=2 (r=5)            372       510       543       543      1296
+spur k=128 L=2 (r=5)          1498      2046      2175      2175      5181
+spur k=256 L=2 (r=5)          3016      4094      4351      4351     10328
+
+--- 20 randomised spur chains, k=32 L=2, seeds 2234..2253 (medians over solved) ---
+  ball 392 (20/20)   shell VND 510 (20/20)   Tabu 1131 (20/20)   Tabu+freq 543 (20/20)   VNS 1296 (20/20)
+
+--- per instance: is the ball cheaper than the shell VND? ---
+  ball cheaper on 20/20, dearer on 0, tied on 0

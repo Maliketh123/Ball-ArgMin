@@ -1,0 +1,8 @@
+CONTROL: continuous shell given r reads of every neighbourhood vertex
+regular trap chain k=32, 200 seeds per cell
+
+                                 eta=0.5          eta=1.0         
+Shell, continuous, r=1            16.0%    123     7.5%    124  
+Shell, continuous, r=3            24.5%    349    18.0%    363  
+Shell, continuous, r=5            28.5%    576    16.5%    560  
+Ball-ArgMin, r=1, same seeds      66.0%    420    67.0%    437  

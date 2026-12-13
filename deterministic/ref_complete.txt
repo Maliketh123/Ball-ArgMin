@@ -1,0 +1,52 @@
+== E1 CONTROL: corridor WITHOUT deception ==
+
+instance                      ball     shell  shell/ball
+no-trap chain k=8               74        40        0.54
+no-trap chain k=32             311       160        0.51
+no-trap chain k=128           1271       640        0.50
+no-trap chain k=256           2551      1280        0.50
+  (WITH deception the same sizes give shell/ball 1.09 1.08 1.08 1.09)
+
+== E2 BALL AND SHELL VOLUMES ==
+
+graph                       R     |B|     |S|    ratio
+trap chain k=32             2       6       3     2.00
+trap chain k=32             4      11       3     3.67
+trap chain k=32             6      16       3     5.33
+trap chain k=32             8      21       3     7.00
+lattice d=3 L=8             2      10       6     1.67
+lattice d=3 L=8             4      35      15     2.33
+lattice d=3 L=8             6      84      28     3.00
+lattice d=3 L=8             8     162      42     3.86
+random r=4 |V|=400          2      12       8     1.50
+random r=4 |V|=400          4     122      84     1.45
+random r=4 |V|=400          6     386      99     3.90
+random r=4 |V|=400          8     400       1   400.00
+proximity 8NN R2            2      17       7     2.43
+proximity 8NN R2            4      50      18     2.78
+proximity 8NN R2            6     101      28     3.61
+proximity 8NN R2            8     159      32     4.97
+
+== E3 PARAMETERISATION ABLATION ==
+
+instance                   ball cont ball integer     shell
+trap chain k=32                  384          731       414
+trap chain k=128                1535         2875      1662
+chorded path 400                  82          151        55
+barrier h=20                      98          207        78
+lattice d=3 L=8                 1307         5593       521
+random r=4 |V|=400               701          286        62
+
+== E4 DISPERSION, non-chain families ==
+
+family                    h    ball med[min-max]   shell med[min-max] shell better
+random r=4 |V|=400        0    496[  295-  699]     84[   22-  296] 20/20
+random r=4 |V|=400       40    536[  198-  701]    118[   37-  343] 19/20
+random r=6 |V|=400        0    404[  377-  798]    108[   37-  309] 20/20
+random r=6 |V|=400       40    401[  377-  407]    198[   50-  316] 20/20
+random r=4 |V|=1600       0    704[  268- 2349]    121[   43- 1143] 20/20
+random r=4 |V|=1600      40   1708[  346- 1903]    312[   42-  573] 20/20
+proximity R2              0    808[  442- 1001]    467[  217-  569] 20/20
+proximity R2             40    584[  439-  799]    419[  348-  561] 20/20
+proximity R4              0    674[  495- 1021]    368[  126-  570] 19/20
+proximity R4             40    551[  449-  724]    293[  207-  460] 20/20
